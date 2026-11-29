@@ -4,7 +4,10 @@ import { realpath } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { previewRevisionHeaders } from 'agentic-os/dev-release';
+
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const revisionHeaders = previewRevisionHeaders(root);
 const demoReportOnlyCsp = [
   "default-src 'self'",
   "script-src 'self'",
@@ -58,6 +61,7 @@ const server = createServer(async (request, response) => {
     if (!actual.startsWith(`${root}${sep}`)) throw new Error('path escapes the repository');
     const body = await readFile(actual);
     const headers = {
+      ...revisionHeaders,
       'cache-control': 'no-store',
       'content-type': mimeTypes.get(extname(actual)) ?? 'application/octet-stream',
       'x-content-type-options': 'nosniff',
