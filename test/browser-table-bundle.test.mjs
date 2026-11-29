@@ -66,7 +66,7 @@ test('the offline board and layout toolbar use the shared owners', async () => {
     const shadow = document.querySelector('main').attachShadow({ mode: 'open' })
     const root = document.createElement('div'); shadow.append(root)
     const columns = ['Route', 'Status', 'Source'].map(name => ({ id: name, name }))
-    const rows = Array.from({ length: 15 }, (_, i) => ({ id: String(i), cells: [`Item ${i}`, 'Mapped', 'https://example.invalid/'] }))
+    const rows = Array.from({ length: 64 }, (_, i) => ({ id: String(i), cells: [`Item ${i}`, 'Mapped', 'https://example.invalid/'] }))
     const board = { layout: 'kanban', groupByColumnId: 'Status', columns, rows }
     assert.throws(() => mountDataView(root, { ...board, groupByColumnId: 'Missing' }), /grouping column/)
     let selected
@@ -103,10 +103,12 @@ test('the offline board and layout toolbar use the shared owners', async () => {
     assert.throws(() => grid.update({ ...codeState, columns: [{ id: 'n', name: 'Count', kind: 'number', format: 'code-list' }] }), /text format/)
     grid.destroy()
     await until(() => root.querySelector('[data-base-card]'))
-    assert.equal(root.querySelectorAll('[data-base-card]').length, 12)
+    const cards = root.querySelectorAll('[data-base-card]')
+    assert.equal(cards.length, rows.length)
+    assert.equal(root.querySelector('[aria-label^="Show more"]'), null)
     assert.equal(root.querySelector('a'), null)
-    root.querySelector('[aria-label="Show more Mapped records"]').click()
-    await until(() => root.querySelectorAll('[data-base-card]').length === 15)
+    cards[cards.length - 1].click()
+    assert.equal(selected, rows.at(-1).id)
     root.querySelector('[data-base-card]').click()
     assert.equal(selected, '0', 'one tap opens a read-only card inside the consumer shadow root')
     selected = undefined

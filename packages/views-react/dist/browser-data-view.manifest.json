@@ -18,8 +18,8 @@
     },
     {
       "path": "packages/views-react/src/browser/BrowserKanbanHost.tsx",
-      "bytes": 2723,
-      "sha256": "b4ddc6cc1c9653ef0ba1b1b126f61f39c5645a3f06f9204e60a7d5b43ea17ff6"
+      "bytes": 2699,
+      "sha256": "f94fbd226de1a9786585919867a132ab1893c8d56f8ba3be95fc28c1a5bf1bc7"
     },
     {
       "path": "packages/views-react/src/browser/DashboardChartBrowser.tsx",
@@ -245,8 +245,8 @@
   "outputs": [
     {
       "path": "browser-data-view.js",
-      "bytes": 392778,
-      "sha256": "f78ab4ae7ce9bee204b7d7ea957bd159df714f0eaa65f5d34d52c848d20b8b2b"
+      "bytes": 392758,
+      "sha256": "7df1f1b6b00a0ddfbf4205c2726f7c922b79d634c514259eb95f0405c737b835"
     },
     {
       "path": "dropdown-menus.js",

@@ -5,7 +5,6 @@ import { BaseTagChip } from '../table/BaseTableHost'
 /** The same board used by React consumers, with literal cells and no editor actions. */
 export const browserKanbanHost: KanbanHostAdapter = {
   literalText: true,
-  initialGroupSize: 12,
   theme: {
     badge: { chip: 'base-board-count' }, button: { hoverBg: 'agentic-base-button-hover' },
     focus: { primarySoftRing: 'base-board-focus', primarySofterRing: 'base-board-focus' },
