@@ -63,13 +63,13 @@
     },
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.css",
-      "bytes": 26180,
-      "sha256": "1d9a522cad46ba14490fcd6bd544360f2471a322f7785eb9725e0c899ee16be2"
+      "bytes": 26275,
+      "sha256": "91f6b9b633054af68ebe5b67b06f0c8596bf0c6bf320b7869b95978badfbad66"
     },
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.pin.json",
       "bytes": 1024,
-      "sha256": "c7f8d22e7389116cc96e1a26f9a9e41ffefc4f26bf138eea15a69fae37c624f1"
+      "sha256": "9e8bea21f4d8c0445e00a401bd1293819b59efdd0a25b58812366391ad34ef0d"
     },
     {
       "path": "packages/views-react/src/controls/MenuControls.tsx",
@@ -89,7 +89,7 @@
     {
       "path": "packages/views-react/src/controls/icons.pin.json",
       "bytes": 285,
-      "sha256": "be54bffef74389c7b399c9c69565fe697c86800bc6f3347d30d6c26b2988fe76"
+      "sha256": "39e48e963309c001e8f0cb9c3d691fa91205bf4c8ec8e34477a49cc7e27c34d2"
     },
     {
       "path": "packages/views-react/src/controls/nativeSelect.ts",
@@ -246,7 +246,7 @@
     {
       "path": "browser-data-view.js",
       "bytes": 393483,
-      "sha256": "34fd4854eb54300a953a9f3369b9a5bd546bb94cdea2920b1aa198604ecc56c3"
+      "sha256": "6779fd36111e74a0523ac83b9ef69a4aec2be7c2bed862c992283d9f97451d58"
     },
     {
       "path": "dropdown-menus.js",
@@ -255,8 +255,8 @@
     },
     {
       "path": "browser-data-view.css",
-      "bytes": 56186,
-      "sha256": "61912c9d0a375adedaf1336f3f3d92a317a26d2dbcf5522db8780bb5482608bf"
+      "bytes": 56281,
+      "sha256": "d645312ee5df9c921fce7c78c992a6ea21a79a9b796a52290ebc204e032e77e4"
     }
   ]
 }
