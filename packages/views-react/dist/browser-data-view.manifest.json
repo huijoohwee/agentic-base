@@ -245,8 +245,8 @@
   "outputs": [
     {
       "path": "browser-data-view.js",
-      "bytes": 392188,
-      "sha256": "0fa837d6510252f5c745f060a3b3c057f7a8b245071977254708d8343de07daf"
+      "bytes": 393483,
+      "sha256": "34fd4854eb54300a953a9f3369b9a5bd546bb94cdea2920b1aa198604ecc56c3"
     },
     {
       "path": "dropdown-menus.js",
@@ -255,8 +255,8 @@
     },
     {
       "path": "browser-data-view.css",
-      "bytes": 80078,
-      "sha256": "587dcfce701870736897a0db6194e668aab170c32108249b3eb4279d0ed8dfd9"
+      "bytes": 56186,
+      "sha256": "61912c9d0a375adedaf1336f3f3d92a317a26d2dbcf5522db8780bb5482608bf"
     }
   ]
 }
