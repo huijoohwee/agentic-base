@@ -48,8 +48,8 @@
     },
     {
       "path": "packages/views-react/src/browser/browserDataView.css",
-      "bytes": 19373,
-      "sha256": "ef97cfb2e305c2b17e9840184c921c53aec44a8b982f727331044826bdbe16ba"
+      "bytes": 19613,
+      "sha256": "4138547caffd2ab5e0e4c6eb9d2aaf1e13f3f0258f4465b990b003b7db8ee44a"
     },
     {
       "path": "packages/views-react/src/browser/index.ts",
@@ -63,13 +63,13 @@
     },
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.css",
-      "bytes": 26275,
-      "sha256": "91f6b9b633054af68ebe5b67b06f0c8596bf0c6bf320b7869b95978badfbad66"
+      "bytes": 27380,
+      "sha256": "bbc9c9631a261cb73a77679630be6ee65f5cfdf73a1379517801409a8e5d460f"
     },
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.pin.json",
       "bytes": 1024,
-      "sha256": "3b31ddd32ad5cbe25d37539d27bfc67412b838a15acd86f16d565c1e326fcae3"
+      "sha256": "83c37c4da7739ce41301999658712892a9f830d4d7ff50a583aaa33d7a9b5a77"
     },
     {
       "path": "packages/views-react/src/controls/MenuControls.tsx",
@@ -89,7 +89,7 @@
     {
       "path": "packages/views-react/src/controls/icons.pin.json",
       "bytes": 285,
-      "sha256": "62d4838580136154a581f6a17e2135a5b9a8a95363bdaef99da5467d929eb02f"
+      "sha256": "59b8b8286f97ab9a88af547dbc004175da4c42c044784f1d48e4f197dd3c10d6"
     },
     {
       "path": "packages/views-react/src/controls/nativeSelect.ts",
@@ -246,7 +246,7 @@
     {
       "path": "browser-data-view.js",
       "bytes": 393483,
-      "sha256": "26866b37be265c765fd4b86eed36b4b6e0c1c939844a0fb517daddfdd07d2a96"
+      "sha256": "08cbe2f4b0a7bdf15d70ddd2f7af8ef8ea75bb43de1332a02c32d7327d7574f6"
     },
     {
       "path": "dropdown-menus.js",
@@ -255,8 +255,8 @@
     },
     {
       "path": "browser-data-view.css",
-      "bytes": 56281,
-      "sha256": "d645312ee5df9c921fce7c78c992a6ea21a79a9b796a52290ebc204e032e77e4"
+      "bytes": 57629,
+      "sha256": "63aae551cbb781b42133b1aeaf55e4c9d8740300dd9cedea40cbc19e88cef4c1"
     }
   ]
 }

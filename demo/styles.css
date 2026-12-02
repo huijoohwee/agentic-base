@@ -33,7 +33,8 @@ p { line-height: var(--agentic-line-height-body); }
 .task-form input, .month-picker input { width: 100%; }
 .submit { align-self: end; }
 .table-host { width: 100%; height: min(65dvh, 48rem); min-height: min(16rem, 40dvh); overflow: hidden; border: 1px solid var(--agentic-base-border); border-radius: var(--agentic-control-radius); background: var(--agentic-base-dashboard-panel-bg, Canvas); }
-.table-host:focus-visible, button:focus-visible { outline: var(--agentic-control-focus-width) solid var(--agentic-dashboard-primary); outline-offset: var(--agentic-control-focus-offset); }
+.table-host:focus-visible { outline: var(--agentic-control-focus-width) solid var(--agentic-control-active-border-color); outline-offset: var(--agentic-control-focus-offset); }
+:where(button:focus-visible) { outline: var(--agentic-control-border-width) solid var(--agentic-control-active-border-color); outline-offset: var(--agentic-control-focus-offset); }
 .message { min-height: var(--agentic-line-height-body); margin-block: var(--agentic-control-padding-block); color: var(--agentic-base-text-secondary); }
 .message:empty { display: none; }
 .message.error { color: var(--agentic-base-text-primary); font-weight: 700; }
