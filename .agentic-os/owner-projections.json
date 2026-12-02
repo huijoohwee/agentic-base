@@ -2,16 +2,16 @@
   "packages/views-react/src/browser/shared-ui-profile.css": {
     "owner": "agentic-design-system",
     "source": "site/vendor/shared-ui-profile.css",
-    "pin": "722675615dd15f82070762ac65419de4c0373079"
+    "pin": "916821e3d0a33692093f29279edcd0c8bb9b16fd"
   },
   "packages/views-react/src/controls/icons.json": {
     "owner": "agentic-design-system",
     "source": "site/icons.json",
-    "pin": "722675615dd15f82070762ac65419de4c0373079"
+    "pin": "916821e3d0a33692093f29279edcd0c8bb9b16fd"
   },
   "packages/views-react/src/panels/floatingPanelShell.css": {
     "owner": "agentic-design-system",
     "source": "site/floating-panel.css",
-    "pin": "722675615dd15f82070762ac65419de4c0373079"
+    "pin": "916821e3d0a33692093f29279edcd0c8bb9b16fd"
   }
 }

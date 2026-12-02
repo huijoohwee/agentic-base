@@ -206,6 +206,7 @@ export function DashboardBarChart(props: {
 }) {
   const series: readonly DashboardSeriesPoint[] = props.series.length ? props.series : [{ label: '0', value: 0 }]
   const [tooltip, setTooltip] = React.useState<DashboardChartTooltipState | null>(null)
+  const [focusedPointLabel, setFocusedPointLabel] = React.useState<string | null>(null)
   const x = d3
     .scaleBand<string>()
     .domain(series.map(point => point.label))
@@ -247,14 +248,18 @@ export function DashboardBarChart(props: {
         return (
           <g
             key={point.label}
+            className={focusedPointLabel === point.label ? 'agentic-selection-outline' : undefined}
             tabIndex={0}
             role="button"
             aria-label={buildHoverKeyValueText(point.label, formatNumber(point.value)) + (point.detail ? `, ${point.detail}` : '')}
             data-agentic-base-dashboard-chart-hit="1"
             onMouseEnter={showTooltip}
             onMouseMove={showTooltip}
-            onFocus={showTooltip}
-            onBlur={() => setTooltip(null)}
+            onFocus={event => { setFocusedPointLabel(point.label); showTooltip(event) }}
+            onBlur={() => {
+              setFocusedPointLabel(current => current === point.label ? null : current)
+              setTooltip(null)
+            }}
           >
             <rect x={xPos} y={Math.min(zeroY, yValue)} width={x.bandwidth()} height={height} rx={4} fill={colors.bar} />
             <rect
