@@ -1,4 +1,4 @@
-import { DropdownMenuSurface, SemanticSelect } from '../controls/MenuControls'
+import { DropdownMenuSurface, SemanticSelect } from 'agentic-design-system/react/dropdown'
 import React from 'react'
 import {
   ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BarChart3, Calendar, Check,

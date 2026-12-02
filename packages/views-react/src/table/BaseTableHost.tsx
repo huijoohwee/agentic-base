@@ -1,4 +1,4 @@
-import { SemanticSelect } from '../controls/MenuControls'
+import { SemanticSelect } from 'agentic-design-system/react/dropdown'
 import React from 'react'
 import { createPortal } from 'react-dom'
 import {

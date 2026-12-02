@@ -1,4 +1,4 @@
-import type { SharedIconName } from './dropdownMenu.js'
+import type { SharedIconName } from 'agentic-design-system/dropdown'
 
 export function createDesignIcon(name: SharedIconName, ownerDocument?: Document): SVGSVGElement
 export function getIconButtonProps(label: string): {

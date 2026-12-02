@@ -56,7 +56,7 @@ const css = built.outputFiles.find(file => file.path.endsWith('.css'))
 if (!js || !css || built.outputFiles.length !== 2) throw new Error('Expected dashboard JavaScript and hover CSS.')
 const outputMetadata = Object.values(built.metafile.outputs).find(output => output.entryPoint === `${sourceRoot}/browser/index.ts`)
 if (!outputMetadata || outputMetadata.imports.length) throw new Error('Browser artifact must contain no external imports.')
-const dropdown = await build({ absWorkingDir: root, entryPoints: [sourceRoot + '/controls/nativeSelect.ts'], bundle: true, write: false, format: 'esm', platform: 'browser', target: 'es2022', minify: true, metafile: true })
+const dropdown = await build({ absWorkingDir: root, entryPoints: [fileURLToPath(import.meta.resolve('agentic-design-system/dropdown/native'))], bundle: true, write: false, format: 'esm', platform: 'browser', target: 'es2022', minify: true, metafile: true })
 if (dropdown.outputFiles.length !== 1 || Object.values(dropdown.metafile.outputs).some(output => output.imports.length)) throw new Error('Dropdown browser artifact must be self-contained.')
 const inputRows = [...Object.keys(built.metafile.inputs), ...Object.keys(dropdown.metafile.inputs)]
   .filter(relative => relative.startsWith(`${sourceRoot}/`) || relative.startsWith('src/'))
