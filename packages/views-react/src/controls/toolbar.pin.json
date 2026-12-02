@@ -1,8 +1,8 @@
 {
   "owner": "github.com/huijoohwee/agentic-design-system",
-  "revision": "722675615dd15f82070762ac65419de4c0373079",
+  "revision": "916821e3d0a33692093f29279edcd0c8bb9b16fd",
   "path": "site/toolbar.css",
   "sha256": "87c119df303bb671b48686939df107a96e29c4036b9d2e1ca27126445d9bc810",
   "runtimePath": "site/toolbar-icons.js",
-  "iconsSha256": "f304f25cdef7e054bdd9c62ca7e9f79959363c4e210c9cede0640609183a4471"
+  "iconsSha256": "5738d4e8e5f46c7209aaa5ef3385477cbdfc1786bf94831ec8985a68d604857c"
 }
