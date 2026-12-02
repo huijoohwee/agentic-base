@@ -98,8 +98,8 @@
     },
     {
       "path": "packages/views-react/src/dashboard/DashboardCharts.tsx",
-      "bytes": 10564,
-      "sha256": "7e6f252084cfb288bf599b728ed039920a8221a58f36ffe0863ccfbb7f7c10e9"
+      "bytes": 10925,
+      "sha256": "01097d751eff5cd4a887097e9f04a404c40dc932f331d5ea476390987087e9e3"
     },
     {
       "path": "packages/views-react/src/kanban/KanbanCard.tsx",
@@ -245,8 +245,8 @@
   "outputs": [
     {
       "path": "browser-data-view.js",
-      "bytes": 393352,
-      "sha256": "9692a26fabd664286b1163ec3d8813fee3e1ec08a3adcebeb86112f6faf67fd6"
+      "bytes": 392188,
+      "sha256": "0fa837d6510252f5c745f060a3b3c057f7a8b245071977254708d8343de07daf"
     },
     {
       "path": "dropdown-menus.js",
@@ -255,8 +255,8 @@
     },
     {
       "path": "browser-data-view.css",
-      "bytes": 56186,
-      "sha256": "61912c9d0a375adedaf1336f3f3d92a317a26d2dbcf5522db8780bb5482608bf"
+      "bytes": 80078,
+      "sha256": "587dcfce701870736897a0db6194e668aab170c32108249b3eb4279d0ed8dfd9"
     }
   ]
 }
