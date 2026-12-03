@@ -100,9 +100,10 @@ await access(join(designSystemRoot, 'site/hover.js'))
 const controlIndex = (await read('packages/views-react/src/controls/index.ts')).toString('utf8')
 const panelDemo = (await read('packages/views-react/dev/main.tsx')).toString('utf8')
 const iconRuntime = await read('packages/views-react/src/controls/toolbar-icons.js')
-const menuRuntime = (await read('packages/views-react/src/controls/dropdownMenu.ts')).toString('utf8')
 const reactPanelIndex = (await readFile(join(designSystemRoot, 'packages/react-panels/src/index.ts'))).toString('utf8')
 const removedAdapters = [
+  'packages/views-react/src/controls/dropdownMenu.ts',
+  'packages/views-react/src/controls/nativeSelect.ts',
   'packages/views-react/src/panels/FloatingPanelShell.tsx',
   'packages/views-react/src/panels/FloatingPanelCloseButton.tsx',
   'packages/views-react/src/panels/FloatingPanelTabs.tsx',
@@ -116,7 +117,6 @@ for (const path of removedAdapters) {
   }
 }
 if (/PanelControl(Button|Group|Name)|PANEL_CONTROL_DEFINITIONS/u.test(controlIndex)
-  || /PanelControlName|PANEL_CONTROL_DEFINITIONS/u.test(menuRuntime)
   || !sameBytes(iconRuntime, centralToolbarRuntime)
   || !panelDemo.includes("from 'agentic-design-system/react/panels'")
   || !reactPanelIndex.includes("export { FloatingPanelShell }")

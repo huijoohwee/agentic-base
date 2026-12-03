@@ -1,5 +1,5 @@
 .base-data-calendar { --view-accent: var(--agentic-base-accent); color: var(--agentic-base-text-primary); }
-.base-data-calendar button:focus-visible, .base-data-calendar summary:focus-visible { outline: 2px solid var(--view-accent); outline-offset: 2px; }
+.base-data-calendar button:focus-visible, .base-data-calendar summary:focus-visible { outline: var(--agentic-control-border-width) solid var(--agentic-control-active-border-color); outline-offset: var(--agentic-control-focus-offset); }
 .base-calendar-navigation { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; padding: .5rem .25rem; }
 .base-calendar-navigator { position: relative; margin-inline-end: auto; }
 .base-calendar-month-title { cursor: pointer; font-size: 1rem; font-weight: 600; padding: .5rem; min-height: 2.75rem; }

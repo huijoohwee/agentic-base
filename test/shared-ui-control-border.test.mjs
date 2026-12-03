@@ -36,7 +36,8 @@ test('shared panel radius is read only from the Design System shared profile', (
 });
 
 test('native form fields and enhanced selects use one shared border declaration', () => {
-  assert.match(css, /--agentic-control-border:\s*1px solid var\(--agentic-base-border,/u);
+  assert.match(css, /--agentic-control-border:\s*var\(--agentic-control-border-width\) solid var\(--agentic-base-border,/u);
+  assert.match(css, /border-color:\s*var\(--agentic-control-active-border-color\)/u);
   const start = css.indexOf('.agentic-form-control,');
   const end = css.indexOf('\n}', start);
   assert.ok(start >= 0 && end > start, 'common control rule exists');
