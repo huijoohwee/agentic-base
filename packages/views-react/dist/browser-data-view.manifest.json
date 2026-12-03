@@ -69,7 +69,7 @@
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.pin.json",
       "bytes": 1024,
-      "sha256": "852c227176112ce1b4c5aeab490ef7d815b53a5de78348aa01072d76b8385d26"
+      "sha256": "bbfce204d3bc7944dc7d788920f21d1ab0e6536b1b89fda6ff4da64a64a0d612"
     },
     {
       "path": "packages/views-react/src/controls/icons.json",
@@ -79,7 +79,7 @@
     {
       "path": "packages/views-react/src/controls/icons.pin.json",
       "bytes": 285,
-      "sha256": "f11c745c6e09861d2b45fd3d902da4b2e867668d3b39bdb186f082e2248726e9"
+      "sha256": "3cccae756dfdc06c917020a66945fe303d81a170394f42fcc5c89d672521186c"
     },
     {
       "path": "packages/views-react/src/dashboard/DashboardCharts.tsx",
@@ -231,7 +231,7 @@
     {
       "path": "browser-data-view.js",
       "bytes": 392842,
-      "sha256": "8d23408fbf4a960a149b20405fbc5ef39aaac90955b94754794375b3776d039a"
+      "sha256": "4f8c7cfefbde38e5cf8570a2e1b99aac9252c67d5b1fd98226ded12c95c877ad"
     },
     {
       "path": "dropdown-menus.js",
