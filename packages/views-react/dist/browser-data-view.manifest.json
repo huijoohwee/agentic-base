@@ -38,13 +38,13 @@
     },
     {
       "path": "packages/views-react/src/browser/base-profile.css",
-      "bytes": 1984,
-      "sha256": "aeeebf62854d76f79dedd2771a46aa55312f835840249db998ac6c3f37097f5f"
+      "bytes": 2022,
+      "sha256": "d7b34f1b882c972c4b2ec882688550ce2de1ceb43099ea9bc9035e4584140b2b"
     },
     {
       "path": "packages/views-react/src/browser/base-profile.pin.json",
       "bytes": 652,
-      "sha256": "e833e7252b1798c6d75f0da83cb75cc7ea5f5012d31120dfc1942bb533747c65"
+      "sha256": "818654f0fd489fea552c98113392c5f7dfce5af48c7e8fbfaceee3886120e298"
     },
     {
       "path": "packages/views-react/src/browser/browserDataView.css",
@@ -240,8 +240,8 @@
     },
     {
       "path": "browser-data-view.css",
-      "bytes": 57962,
-      "sha256": "cb9ccd327e5216db615ed8956a22802914400f030ded63226d8bbb1e2ebe9cbe"
+      "bytes": 58000,
+      "sha256": "be259c65dab2377d0c370553b73d162089e806d92ba831608f24b774cb5254eb"
     }
   ]
 }
