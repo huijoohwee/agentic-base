@@ -29,8 +29,6 @@
 .agentic-base-field-workbench-list { border-right: 1px solid var(--agentic-base-border); }
 .agentic-base-field-workbench-list-header,
 .agentic-base-field-workbench-detail-header { min-height: 2.25rem; border-bottom: 1px solid var(--agentic-base-border); padding: 0.375rem 0.625rem; }
-.agentic-base-field-workbench-list-header .agentic-panel-section-title,
-.agentic-base-field-workbench-detail-header .agentic-panel-section-title { font-size: var(--agentic-font-size-body); line-height: var(--agentic-line-height-body); }
 .agentic-base-field-workbench-list-summary { color: var(--agentic-base-muted); font-size: var(--agentic-font-size-body); line-height: var(--agentic-line-height-body); }
 .agentic-base-field-workbench-list-content,
 .agentic-base-field-workbench-detail-content { min-width: 0; padding: 0.5rem; }
