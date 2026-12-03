@@ -20,7 +20,7 @@ body {
   min-height: 100vh;
   background: var(--kg-app-bg, #f3f4f6);
   color: var(--kg-text-primary, #111827);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--agentic-font-sans);
 }
 
 :root {
