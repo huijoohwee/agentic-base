@@ -27,6 +27,10 @@ const iconPin = JSON.parse(fs.readFileSync(path.join(root, iconPinPath), 'utf8')
 if (iconPin.owner !== 'github.com/huijoohwee/agentic-design-system' || !/^[a-f0-9]{40}$/.test(iconPin.revision)
   || iconPin.sha256 !== digest(fs.readFileSync(path.join(root, iconPath)))) throw new Error('Central icon library pin drift.')
 const sharedUi = readCentralProjection('shared-ui'), baseProfile = readCentralProjection('base')
+const centralBaseCss = new URL('./base-profile.css', import.meta.resolve('agentic-design-system/profile.css'))
+if (!baseProfile.css.equals(fs.readFileSync(centralBaseCss))) {
+  throw new Error('Base theme projection must match the pinned Design System package.')
+}
 const built = await build({
   absWorkingDir: root,
   entryPoints: [`${sourceRoot}/browser/index.ts`],
