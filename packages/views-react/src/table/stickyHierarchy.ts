@@ -1,15 +1,6 @@
+import { createStickyTableHeader } from 'agentic-design-system/collection-layout'
+
 export type HierarchyGeometry = { top: number; height: number; depth: number; parent: boolean }
-
-/** Keep the original header inside its table when an outer pane scrolls vertically. */
-export function readStickyHeaderShift(top: number, height: number, tableBottom: number, viewportTop: number): number {
-  return Math.max(0, Math.min(viewportTop - top, tableBottom - top - height))
-}
-
-/** Native scroll padding reserves room for surrounding sticky content, without host selectors. */
-export function readScrollPaddingTop(value: string, viewportHeight: number): number {
-  const length = Number.parseFloat(value)
-  return Number.isFinite(length) ? Math.max(0, value.trim().endsWith('%') ? length * viewportHeight / 100 : length) : 0
-}
 
 function parentElements(element: HTMLElement): HTMLElement[] {
   const parents: HTMLElement[] = []
@@ -51,8 +42,7 @@ export function bindStickyHierarchy(frame: HTMLElement): () => void {
   const body = table?.tBodies[0]
   if (!ownerWindow || !table || !header || !body) return () => {}
   const parents = parentElements(frame)
-  const originalHeaderTransform = header.style.transform
-  let headerShift = 0
+  const stickyHeader = createStickyTableHeader(table, [frame, ...parents])
   const moved = new Map<HTMLTableRowElement, { shift: number; transform: string; position: string; zIndex: string }>()
   const backgrounds = new Map<HTMLElement, string>()
   let pending = 0
@@ -71,27 +61,14 @@ export function bindStickyHierarchy(frame: HTMLElement): () => void {
   const update = () => {
     pending = 0
     if (stopped) return
-    const tableBounds = table.getBoundingClientRect()
-    const ownsVerticalScroll = frame.scrollHeight > frame.clientHeight + 1
-    const verticalParents = parents.filter(parent =>
-      /^(auto|scroll|overlay)$/.test(ownerWindow.getComputedStyle(parent).overflowY)
-      && parent.scrollHeight > parent.clientHeight + 1)
-    const scrollOwners = ownsVerticalScroll ? [frame, ...verticalParents] : verticalParents
-    const documentRoot = frame.ownerDocument.documentElement
-    const viewportTop = Math.max(
-      readScrollPaddingTop(ownerWindow.getComputedStyle(documentRoot).scrollPaddingTop, documentRoot.clientHeight),
-      ...scrollOwners.map(owner => owner.getBoundingClientRect().top + owner.clientTop
-        + readScrollPaddingTop(ownerWindow.getComputedStyle(owner).scrollPaddingTop, owner.clientHeight)))
-    const headerBounds = header.getBoundingClientRect()
-    headerShift = readStickyHeaderShift(headerBounds.top - headerShift, headerBounds.height, tableBounds.bottom, viewportTop)
-    header.style.transform = headerShift ? `translateY(${headerShift}px) ${originalHeaderTransform}`.trim() : originalHeaderTransform
+    const headerBottom = stickyHeader.update()
     const rows = Array.from(body.rows).filter(row => row.hasAttribute('data-agentic-base-row-depth'))
     const geometry = rows.map(row => {
       const bounds = row.getBoundingClientRect()
       return { top: bounds.top - (moved.get(row)?.shift ?? 0), height: bounds.height,
         depth: Number(row.dataset.agenticBaseRowDepth), parent: row.dataset.agenticBaseRowParent === 'true' }
     })
-    const positions = readStickyHierarchy(geometry, header.getBoundingClientRect().bottom)
+    const positions = readStickyHierarchy(geometry, headerBottom)
     const active = new Set([...positions.keys()].map(index => rows[index]!))
     for (const row of moved.keys()) if (!active.has(row)) restore(row)
     const headerBackground = ownerWindow.getComputedStyle(header).backgroundColor
@@ -145,6 +122,6 @@ export function bindStickyHierarchy(frame: HTMLElement): () => void {
     for (const row of moved.keys()) restore(row)
     for (const [cell, background] of backgrounds) cell.style.backgroundColor = background
     backgrounds.clear()
-    header.style.transform = originalHeaderTransform
+    stickyHeader.reset()
   }
 }
