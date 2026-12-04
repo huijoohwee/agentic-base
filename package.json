@@ -92,7 +92,7 @@
     "react-dom": "18.3.1",
     "tsx": "4.22.3",
     "typescript": "~5.8.3",
-    "agentic-design-system": "github:huijoohwee/agentic-design-system#43a9b1db9f66ddfe97b927558aff3dbe3a538f08"
+    "agentic-design-system": "github:huijoohwee/agentic-design-system#054c6eeced28a145ff262f05e47af97c0657855d"
   },
   "dependencies": {}
 }

@@ -27,7 +27,7 @@ TableCore owns one sticky column header and the active expanded ancestor path, m
 
 The same TableCore sticky helper resolves the vertical scroll owner for embedded tables: an unbounded horizontal table frame delegates vertical positioning to its scrolling ancestor pane (including shadow-host ancestry). The original header stays inside the table boundary and uses the same ancestor-row geometry. Bounded grid frames retain native sticky positioning. Outer-pane scrolling, resize, collapse and cleanup use that one owner; consumers supply no sticky variant.
 
-The same owner honors the scroll pane's native `scroll-padding-top`, including pixel and percentage values, to keep table controls below surrounding sticky content. Hosts retain their existing padding calculation; no host-specific selector or parallel inset registry is introduced.
+The Design System owns the header inset and measures the visible edge of the scrollport. When a document heading is pinned above a table, the table header starts at that heading's rendered bottom. The scroll pane's `scroll-padding-top` stays dedicated to anchor navigation.
 
 ## Shared row geometry — 2026-11-06
 
