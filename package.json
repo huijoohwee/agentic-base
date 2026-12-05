@@ -82,7 +82,7 @@
     "@types/d3": "7.4.3",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/3567399114d7c34e30289953db186e5dd5a1e1c8",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/b1c7ec9f31d66d5fe0514c49bdc82a7b179b675e",
     "d3": "7.9.0",
     "esbuild": "0.25.12",
     "jsdom": "26.1.0",
