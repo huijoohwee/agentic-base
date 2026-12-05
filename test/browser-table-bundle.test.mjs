@@ -33,6 +33,49 @@ test('record bookmarks round-trip host keys and reject ambiguous or malformed de
   assert.throws(() => createRecordLinkCodec({ fragment: 'records', views: [{ view: 'entry', group: 'entry' }] }), /Ambiguous/)
 })
 
+test('record bookmarks support declared multi-filter parameters with canonical order and strict validation', () => {
+  const codec = createRecordLinkCodec({
+    fragment: 'map',
+    views: [{ view: 'map', record: 'listing', group: 'area', filters: ['category', 'since', 'q'] }],
+  })
+  assert.equal(codec.href({ view: 'map', group: 'Tiong Bahru', record: 'common-loaf' }), '#map?area=Tiong+Bahru&listing=common-loaf')
+  assert.deepEqual(codec.parse('#map?area=Tiong+Bahru&listing=common-loaf'), { view: 'map', group: 'Tiong Bahru', record: 'common-loaf' })
+
+  const link = codec.href({
+    view: 'map',
+    group: 'Tiong Bahru',
+    record: 'common-loaf',
+    filters: { q: 'sourdough & tea', category: 'Food', since: undefined },
+  })
+  assert.equal(link, '#map?area=Tiong+Bahru&category=Food&q=sourdough+%26+tea&listing=common-loaf')
+  const parsed = codec.parse('#map?q=sourdough+%26+tea&listing=common-loaf&area=Tiong+Bahru&category=Food')
+  assert.deepEqual(parsed, {
+    view: 'map',
+    group: 'Tiong Bahru',
+    record: 'common-loaf',
+    filters: { category: 'Food', q: 'sourdough & tea' },
+  })
+  assert.deepEqual(Object.keys(parsed.filters), ['category', 'q'])
+  assert.equal(Object.isFrozen(parsed.filters), true)
+
+  const filterOnly = codec.href({ view: 'map', filters: { category: 'Craft' } })
+  assert.equal(filterOnly, '#map?category=Craft')
+  assert.deepEqual(codec.parse(filterOnly), { view: 'map', filters: { category: 'Craft' } })
+
+  for (const bad of ['#map?category=', '#map?category=a&category=b', '#map?shortlist=1', '#map?q=%ff', '#map?q=\uD800']) {
+    assert.equal(codec.parse(bad), null)
+  }
+  assert.throws(() => codec.href({ view: 'map', filters: {} }), /destination/)
+  assert.throws(() => codec.href({ view: 'map', filters: { shortlist: '1' } }), /destination/)
+  assert.throws(() => codec.href({ view: 'map', filters: { category: '' } }), /identifier/)
+  assert.throws(() => createRecordLinkCodec({ fragment: 'map', views: [{ view: 'map', group: 'area', filters: ['area'] }] }), /Ambiguous/)
+  assert.throws(() => createRecordLinkCodec({
+    fragment: 'records',
+    views: [{ view: 'one', filters: ['q'] }, { view: 'two', filters: ['q'] }],
+  }), /Ambiguous/)
+  assert.throws(() => createRecordLinkCodec({ fragment: 'map', views: [{ view: 'map', filters: 'category' }] }), /filter/)
+})
+
 test('a table-only browser consumer retains responsive styles and omits the chart runtime', async () => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const result = await build({
