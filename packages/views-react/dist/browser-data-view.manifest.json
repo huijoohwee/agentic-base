@@ -223,15 +223,15 @@
     },
     {
       "path": "src/record-links.mjs",
-      "bytes": 4081,
-      "sha256": "6937780170163adee7e2c356a9c7769fb0ddfe206c90497fcaa36e8b97f9f046"
+      "bytes": 5922,
+      "sha256": "e93cb76b0b59b60af426be88b8bbd5b6ba1357ee771c1905ddfc339ba73003dc"
     }
   ],
   "outputs": [
     {
       "path": "browser-data-view.js",
-      "bytes": 395553,
-      "sha256": "df3a71ec0d78d7b414db45e87ee250fbd144f9da0344dff065d29c7a15a059dd"
+      "bytes": 396607,
+      "sha256": "40215da749cce1a8ec2bbb3c27a38753e300f274972623aedee1b3375fb17536"
     },
     {
       "path": "dropdown-menus.js",
