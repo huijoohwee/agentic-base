@@ -33,5 +33,55 @@
     "owner": "agentic-sheets",
     "source": "sheets/formula.mjs",
     "pin": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b"
+  },
+  "sheets/dist/exchange.mjs": {
+    "owner": "agentic-sheets",
+    "source": "sheets/exchange.mjs",
+    "pin": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b"
+  },
+  "sheets/dist/facade.mjs": {
+    "owner": "agentic-sheets",
+    "source": "sheets/facade.mjs",
+    "pin": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b"
+  },
+  "sheets/dist/formula-catalog.mjs": {
+    "owner": "agentic-sheets",
+    "source": "sheets/formula-catalog.mjs",
+    "pin": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b"
+  },
+  "sheets/dist/formula-engine.mjs": {
+    "owner": "agentic-sheets",
+    "source": "sheets/formula-engine.mjs",
+    "pin": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b"
+  },
+  "sheets/dist/formula-parser.mjs": {
+    "owner": "agentic-sheets",
+    "source": "sheets/formula-parser.mjs",
+    "pin": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b"
+  },
+  "sheets/dist/formula-stats.mjs": {
+    "owner": "agentic-sheets",
+    "source": "sheets/formula-stats.mjs",
+    "pin": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b"
+  },
+  "sheets/dist/formula-v1.mjs": {
+    "owner": "agentic-sheets",
+    "source": "sheets/formula-v1.mjs",
+    "pin": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b"
+  },
+  "sheets/dist/record-views.mjs": {
+    "owner": "agentic-sheets",
+    "source": "sheets/record-views.mjs",
+    "pin": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b"
+  },
+  "sheets/dist/workbench.mjs": {
+    "owner": "agentic-sheets",
+    "source": "sheets/workbench.mjs",
+    "pin": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b"
+  },
+  "sheets/dist/workbook-model.mjs": {
+    "owner": "agentic-sheets",
+    "source": "sheets/workbook-model.mjs",
+    "pin": "57d7baf9bd0b7fd08833c19dedbf9aeaca7f683b"
   }
 }
