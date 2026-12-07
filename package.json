@@ -83,7 +83,7 @@
     "@types/d3": "7.4.3",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/b1c7ec9f31d66d5fe0514c49bdc82a7b179b675e",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/8e5c0599796e498d89dc4060e785c552f087dd53",
     "d3": "7.9.0",
     "esbuild": "0.25.12",
     "jsdom": "26.1.0",
@@ -93,7 +93,7 @@
     "react-dom": "18.3.1",
     "tsx": "4.22.3",
     "typescript": "~5.8.3",
-    "agentic-design-system": "github:huijoohwee/agentic-design-system#054c6eeced28a145ff262f05e47af97c0657855d"
+    "agentic-design-system": "github:huijoohwee/agentic-design-system#ac00a39a8016bc9be4abfa95d10f865d344be730"
   },
   "dependencies": {}
 }

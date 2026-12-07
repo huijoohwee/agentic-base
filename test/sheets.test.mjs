@@ -23,7 +23,11 @@ test('grammar, precedence, unary signs, empty cells and explicit errors are dete
     A8: cell('=globalThis.fetch()'), A9: cell('=1e308*10'), A10: cell('=TRUE'), A11: cell('=1+'), A12: cell('=A4+1') });
   const result = calculate(workbook);
   assert.equal(result.A1.value, 14); assert.equal(result.A2.value, -2.5); assert.equal(result.A3.value, 0);
-  for (const [address, error] of [['A4','DIV_ZERO'],['A5','REFERENCE'],['A6','VALUE'],['A7','VALUE'],['A8','PARSE'],['A9','NUMBER'],['A10','PARSE'],['A11','PARSE'],['A12','DIV_ZERO']]) assert.equal(result[address].error, error);
+  for (const [address, error] of [['A4','DIV_ZERO'],['A5','REFERENCE'],['A6','VALUE'],['A9','NUMBER'],['A11','PARSE'],['A12','DIV_ZERO']]) assert.equal(result[address].error, error);
+  assert.equal(result.A7.value, 0);
+  assert.equal(result.A7.error, undefined);
+  assert.equal(result.A8.error, 'NAME');
+  assert.equal(result.A10.value, true);
 });
 test('cycles and their dependents expose errors without recursion failure', async () => {
   const { workbook } = await create({ A1: cell('=A2'), A2: cell('=A1'), A3: cell('=A1+2') });
@@ -81,4 +85,13 @@ test('limits cover UTF-8, formula count, tokens, depth, dependencies and receipt
 test('typed input round trips literal formulas, numeric-looking text and booleans', () => {
   for(const item of [{type:'text',value:'=A1'}, {type:'text',value:'001'}, {type:'text',value:'true'}, {type:'text',value:"'x"}, {type:'text',value:''},cell(true),cell(12),cell('name')]) assert.deepEqual(parseInput(inputOf(item)),item);
   assert.equal(parseInput(''),null);
+});
+
+test('the embedded public API returns accepted formula occurrences and canonical targets', async () => {
+  const { extractFormulaReferences } = await import('@agentic-base/views-react/sheets');
+  const input = '=$a$1 + SUM(B$2:$C3)';
+  const refs = extractFormulaReferences(input);
+  assert.deepEqual(refs.map(ref => [input.slice(ref.start, ref.end), ref.addresses]), [
+    ['$a$1', ['A1']], ['B$2:$C3', ['B2', 'C2', 'B3', 'C3']],
+  ]);
 });

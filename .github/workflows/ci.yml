@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 22
       - name: Enforce shared owner reuse
-        uses: huijoohwee/agentic-os/.github/actions/owner-reuse@b1c7ec9f31d66d5fe0514c49bdc82a7b179b675e
+        uses: huijoohwee/agentic-os/.github/actions/owner-reuse@8e5c0599796e498d89dc4060e785c552f087dd53
         with:
           baseline: 0157d4c1f34be78096a1588778f23903538dfbe3
       - name: Install the exact development toolchain
