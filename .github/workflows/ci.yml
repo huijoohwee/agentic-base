@@ -15,14 +15,20 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
           node-version: 22
+      - name: Enforce shared owner reuse
+        uses: huijoohwee/agentic-os/.github/actions/owner-reuse@b1c7ec9f31d66d5fe0514c49bdc82a7b179b675e
+        with:
+          baseline: 0157d4c1f34be78096a1588778f23903538dfbe3
       - name: Install the exact development toolchain
         run: npm ci --no-audit --no-fund
+      - name: Install Chromium for rendered target audit
+        run: npx playwright install --with-deps chromium
       - name: Verify source and contract
         run: npm run check
       - name: Check out the Graph adapter suite

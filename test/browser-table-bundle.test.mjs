@@ -33,6 +33,49 @@ test('record bookmarks round-trip host keys and reject ambiguous or malformed de
   assert.throws(() => createRecordLinkCodec({ fragment: 'records', views: [{ view: 'entry', group: 'entry' }] }), /Ambiguous/)
 })
 
+test('record bookmarks support declared multi-filter parameters with canonical order and strict validation', () => {
+  const codec = createRecordLinkCodec({
+    fragment: 'map',
+    views: [{ view: 'map', record: 'listing', group: 'area', filters: ['category', 'since', 'q'] }],
+  })
+  assert.equal(codec.href({ view: 'map', group: 'Tiong Bahru', record: 'common-loaf' }), '#map?area=Tiong+Bahru&listing=common-loaf')
+  assert.deepEqual(codec.parse('#map?area=Tiong+Bahru&listing=common-loaf'), { view: 'map', group: 'Tiong Bahru', record: 'common-loaf' })
+
+  const link = codec.href({
+    view: 'map',
+    group: 'Tiong Bahru',
+    record: 'common-loaf',
+    filters: { q: 'sourdough & tea', category: 'Food', since: undefined },
+  })
+  assert.equal(link, '#map?area=Tiong+Bahru&category=Food&q=sourdough+%26+tea&listing=common-loaf')
+  const parsed = codec.parse('#map?q=sourdough+%26+tea&listing=common-loaf&area=Tiong+Bahru&category=Food')
+  assert.deepEqual(parsed, {
+    view: 'map',
+    group: 'Tiong Bahru',
+    record: 'common-loaf',
+    filters: { category: 'Food', q: 'sourdough & tea' },
+  })
+  assert.deepEqual(Object.keys(parsed.filters), ['category', 'q'])
+  assert.equal(Object.isFrozen(parsed.filters), true)
+
+  const filterOnly = codec.href({ view: 'map', filters: { category: 'Craft' } })
+  assert.equal(filterOnly, '#map?category=Craft')
+  assert.deepEqual(codec.parse(filterOnly), { view: 'map', filters: { category: 'Craft' } })
+
+  for (const bad of ['#map?category=', '#map?category=a&category=b', '#map?shortlist=1', '#map?q=%ff', '#map?q=\uD800']) {
+    assert.equal(codec.parse(bad), null)
+  }
+  assert.throws(() => codec.href({ view: 'map', filters: {} }), /destination/)
+  assert.throws(() => codec.href({ view: 'map', filters: { shortlist: '1' } }), /destination/)
+  assert.throws(() => codec.href({ view: 'map', filters: { category: '' } }), /identifier/)
+  assert.throws(() => createRecordLinkCodec({ fragment: 'map', views: [{ view: 'map', group: 'area', filters: ['area'] }] }), /Ambiguous/)
+  assert.throws(() => createRecordLinkCodec({
+    fragment: 'records',
+    views: [{ view: 'one', filters: ['q'] }, { view: 'two', filters: ['q'] }],
+  }), /Ambiguous/)
+  assert.throws(() => createRecordLinkCodec({ fragment: 'map', views: [{ view: 'map', filters: 'category' }] }), /filter/)
+})
+
 test('a table-only browser consumer retains responsive styles and omits the chart runtime', async () => {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const result = await build({
@@ -66,7 +109,7 @@ test('the offline board and layout toolbar use the shared owners', async () => {
     const shadow = document.querySelector('main').attachShadow({ mode: 'open' })
     const root = document.createElement('div'); shadow.append(root)
     const columns = ['Route', 'Status', 'Source'].map(name => ({ id: name, name }))
-    const rows = Array.from({ length: 15 }, (_, i) => ({ id: String(i), cells: [`Item ${i}`, 'Mapped', 'https://example.invalid/'] }))
+    const rows = Array.from({ length: 64 }, (_, i) => ({ id: String(i), cells: [`Item ${i}`, 'Mapped', 'https://example.invalid/'] }))
     const board = { layout: 'kanban', groupByColumnId: 'Status', columns, rows }
     assert.throws(() => mountDataView(root, { ...board, groupByColumnId: 'Missing' }), /grouping column/)
     let selected
@@ -103,10 +146,12 @@ test('the offline board and layout toolbar use the shared owners', async () => {
     assert.throws(() => grid.update({ ...codeState, columns: [{ id: 'n', name: 'Count', kind: 'number', format: 'code-list' }] }), /text format/)
     grid.destroy()
     await until(() => root.querySelector('[data-base-card]'))
-    assert.equal(root.querySelectorAll('[data-base-card]').length, 12)
+    const cards = root.querySelectorAll('[data-base-card]')
+    assert.equal(cards.length, rows.length)
+    assert.equal(root.querySelector('[aria-label^="Show more"]'), null)
     assert.equal(root.querySelector('a'), null)
-    root.querySelector('[aria-label="Show more Mapped records"]').click()
-    await until(() => root.querySelectorAll('[data-base-card]').length === 15)
+    cards[cards.length - 1].click()
+    assert.equal(selected, rows.at(-1).id)
     root.querySelector('[data-base-card]').click()
     assert.equal(selected, '0', 'one tap opens a read-only card inside the consumer shadow root')
     selected = undefined
@@ -123,6 +168,16 @@ test('the offline board and layout toolbar use the shared owners', async () => {
     const select = await until(() => root.querySelector('select'))
     select.value = 'kanban'; select.dispatchEvent(new window.Event('change', { bubbles: true }))
     assert.equal(selected, 'kanban')
+    assert.equal(root.querySelector('[aria-label="Export view"]'), null)
+    const changed = { label: 'Records', layout: 'table', onLayoutChange() {}, actions: [],
+      exports: [{ id: 'csv', label: 'CSV', invoke() { selected = 'download' } }] }
+    toolbar.update(changed)
+    const trigger = await until(() => root.querySelector('[aria-label="Export view"]'))
+    trigger.click()
+    const format = await until(() => root.querySelector('[aria-label="Export format"] button'))
+    format.click()
+    assert.equal(selected, 'download')
+    assert.throws(() => toolbar.update({ ...changed, exports: [...changed.exports, ...changed.exports] }), /export action/i)
     toolbar.destroy()
   } finally {
     globalThis.Element = prevElement; globalThis.window = prevWindow; globalThis.document = prevDocument; dom.window.close()

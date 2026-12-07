@@ -20,7 +20,7 @@ body {
   min-height: 100vh;
   background: var(--kg-app-bg, #f3f4f6);
   color: var(--kg-text-primary, #111827);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--agentic-font-sans);
 }
 
 :root {
@@ -37,4 +37,4 @@ body {
 }
 
 button, input, textarea { font: inherit; }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+:where(button, input, textarea):focus-visible { outline: var(--agentic-control-border-width) solid var(--agentic-control-active-border-color); outline-offset: var(--agentic-control-focus-offset); }

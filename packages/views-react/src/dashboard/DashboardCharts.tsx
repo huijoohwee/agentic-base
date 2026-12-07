@@ -98,6 +98,7 @@ export function DashboardLineAreaChart(props: {
 }) {
   const series: readonly DashboardSeriesPoint[] = props.series.length ? props.series : [{ label: '0', value: 0 }]
   const [tooltip, setTooltip] = React.useState<DashboardChartTooltipState | null>(null)
+  const [focusedPointIndex, setFocusedPointIndex] = React.useState<number | null>(null)
   const x = d3
     .scaleLinear()
     .domain([0, Math.max(1, series.length - 1)])
@@ -174,14 +175,15 @@ export function DashboardLineAreaChart(props: {
           width={Math.min(hitWidth, CHART_WIDTH - CHART_PADDING.right - Math.max(CHART_PADDING.left, x(index) - hitWidth / 2))}
           height={CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom}
           fill="transparent"
+          className={focusedPointIndex === index ? 'agentic-selection-outline' : undefined}
           tabIndex={0}
           role="button"
           aria-label={buildHoverKeyValueText(point.label, formatNumber(point.value)) + (point.detail ? `, ${point.detail}` : '')}
           data-agentic-base-dashboard-chart-hit="1"
           onMouseEnter={event => showTooltip(point, index, event.currentTarget)}
           onMouseMove={event => showTooltip(point, index, event.currentTarget)}
-          onFocus={event => showTooltip(point, index, event.currentTarget)}
-          onBlur={() => setTooltip(null)}
+          onFocus={event => { setFocusedPointIndex(index); showTooltip(point, index, event.currentTarget) }}
+          onBlur={() => { setFocusedPointIndex(null); setTooltip(null) }}
         />
       ))}
       {series.slice(0, 1).map(point => (
@@ -206,6 +208,7 @@ export function DashboardBarChart(props: {
 }) {
   const series: readonly DashboardSeriesPoint[] = props.series.length ? props.series : [{ label: '0', value: 0 }]
   const [tooltip, setTooltip] = React.useState<DashboardChartTooltipState | null>(null)
+  const [focusedPointLabel, setFocusedPointLabel] = React.useState<string | null>(null)
   const x = d3
     .scaleBand<string>()
     .domain(series.map(point => point.label))
@@ -236,7 +239,7 @@ export function DashboardBarChart(props: {
         const xPos = x(point.label) ?? CHART_PADDING.left
         const yValue = y(point.value)
         const height = Math.abs(zeroY - yValue)
-        const showTooltip = (event: React.MouseEvent<SVGGElement> | React.FocusEvent<SVGGElement>) => {
+        const showTooltip = (event: React.MouseEvent<SVGRectElement> | React.FocusEvent<SVGRectElement>) => {
           const tooltipState = {
             point, anchor: event.currentTarget,
             x: xPos + x.bandwidth() / 2,
@@ -245,17 +248,7 @@ export function DashboardBarChart(props: {
           setTooltip(current => current?.point === point ? current : tooltipState)
         }
         return (
-          <g
-            key={point.label}
-            tabIndex={0}
-            role="button"
-            aria-label={buildHoverKeyValueText(point.label, formatNumber(point.value)) + (point.detail ? `, ${point.detail}` : '')}
-            data-agentic-base-dashboard-chart-hit="1"
-            onMouseEnter={showTooltip}
-            onMouseMove={showTooltip}
-            onFocus={showTooltip}
-            onBlur={() => setTooltip(null)}
-          >
+          <g key={point.label}>
             <rect x={xPos} y={Math.min(zeroY, yValue)} width={x.bandwidth()} height={height} rx={4} fill={colors.bar} />
             <rect
               x={xPos}
@@ -263,7 +256,18 @@ export function DashboardBarChart(props: {
               width={x.bandwidth()}
               height={CHART_HEIGHT - CHART_PADDING.top - CHART_PADDING.bottom}
               fill="transparent"
-              aria-hidden="true"
+              className={focusedPointLabel === point.label ? 'agentic-selection-outline' : undefined}
+              tabIndex={0}
+              role="button"
+              aria-label={buildHoverKeyValueText(point.label, formatNumber(point.value)) + (point.detail ? `, ${point.detail}` : '')}
+              data-agentic-base-dashboard-chart-hit="1"
+              onMouseEnter={showTooltip}
+              onMouseMove={showTooltip}
+              onFocus={event => { setFocusedPointLabel(point.label); showTooltip(event) }}
+              onBlur={() => {
+                setFocusedPointLabel(current => current === point.label ? null : current)
+                setTooltip(null)
+              }}
             />
             {index % labelStep === 0 && <text x={xPos + x.bandwidth() / 2} y={CHART_HEIGHT - 8} textAnchor="middle" fill="var(--agentic-base-dashboard-text-tertiary, #6b7280)" fontSize="9">
               {clampLabel(point.tickLabel ?? point.label)}
