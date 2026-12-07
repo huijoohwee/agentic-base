@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.mjs",
     "./record-links": "./src/record-links.mjs",
+    "./relational-table": "./src/relational-table.mjs",
     "./table": "./packages/views-react/src/table/TableView.tsx",
     "./table/multi-dimensional": "./packages/views-react/src/table/MultiDimTableView.tsx",
     "./browser": "./packages/views-react/src/browser/index.ts",
