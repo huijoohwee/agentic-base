@@ -121,8 +121,8 @@ export function BaseTagChip({ value }: { value: string }) {
   const index = fixedTone ?? hash % palette.length
   const token = 'var(--agentic-dashboard-' + palette[index]! + ')'
   const ink = token
-  const fill = 'color-mix(in srgb, ' + token + ' 12%, var(--agentic-base-surface, Canvas))'
-  const border = 'color-mix(in srgb, ' + token + ' 40%, var(--agentic-base-surface, Canvas))'
+  const fill = 'color-mix(in srgb, ' + token + ' 12%, var(--agentic-base-surface))'
+  const border = 'color-mix(in srgb, ' + token + ' 40%, var(--agentic-base-surface))'
   return <span title={value} style={{ display: 'inline-flex', alignItems: 'center', minWidth: 0, maxWidth: '100%', overflow: 'hidden', padding: '2px 8px', border: '1px solid ' + border, borderRadius: 4, background: fill, color: ink, whiteSpace: 'nowrap', fontSize: 12, lineHeight: '15px', fontWeight: 500 }}>
     <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</span>
   </span>

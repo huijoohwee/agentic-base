@@ -66,10 +66,10 @@ function ChartGridLines(props: {
       {ticks.map(tick => (
         <g key={tick}>
           {props.gridEnabled && <line x1={CHART_PADDING.left} x2={CHART_WIDTH - CHART_PADDING.right}
-            y1={props.y(tick)} y2={props.y(tick)} stroke="var(--agentic-base-dashboard-border)"
+            y1={props.y(tick)} y2={props.y(tick)} stroke="var(--agentic-base-border)"
             strokeOpacity={0.62} strokeWidth={0.8} />}
           <text x={CHART_PADDING.left - 4} y={props.y(tick)} dy="0.32em" textAnchor="end"
-            fill="var(--agentic-base-dashboard-text-tertiary)" fontSize="9">{formatNumber(tick)}</text>
+            fill="var(--agentic-base-text-tertiary)" fontSize="9">{formatNumber(tick)}</text>
         </g>
       ))}
     </g>
@@ -173,12 +173,12 @@ export function DashboardLineAreaChart(props: {
         />
       ))}
       {series.slice(0, 1).map(point => (
-        <text key="start" x={CHART_PADDING.left} y={CHART_HEIGHT - 8} fill="var(--agentic-base-dashboard-text-tertiary)" fontSize="10">
+        <text key="start" x={CHART_PADDING.left} y={CHART_HEIGHT - 8} fill="var(--agentic-base-text-tertiary)" fontSize="10">
           {clampLabel(point.tickLabel ?? point.label)}
         </text>
       ))}
       {series.length > 1 && series.slice(-1).map(point => (
-        <text key="end" x={CHART_WIDTH - CHART_PADDING.right} y={CHART_HEIGHT - 8} textAnchor="end" fill="var(--agentic-base-dashboard-text-tertiary)" fontSize="10">
+        <text key="end" x={CHART_WIDTH - CHART_PADDING.right} y={CHART_HEIGHT - 8} textAnchor="end" fill="var(--agentic-base-text-tertiary)" fontSize="10">
           {clampLabel(point.tickLabel ?? point.label)}
         </text>
       ))}
@@ -255,7 +255,7 @@ export function DashboardBarChart(props: {
                 setTooltip(null)
               }}
             />
-            {index % labelStep === 0 && <text x={xPos + x.bandwidth() / 2} y={CHART_HEIGHT - 8} textAnchor="middle" fill="var(--agentic-base-dashboard-text-tertiary)" fontSize="9">
+            {index % labelStep === 0 && <text x={xPos + x.bandwidth() / 2} y={CHART_HEIGHT - 8} textAnchor="middle" fill="var(--agentic-base-text-tertiary)" fontSize="9">
               {clampLabel(point.tickLabel ?? point.label)}
             </text>}
           </g>
