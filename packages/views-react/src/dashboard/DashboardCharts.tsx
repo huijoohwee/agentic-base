@@ -14,32 +14,18 @@ type DashboardChartTooltipState = {
   y: number
 }
 
+const chartTone = (token: string): { stroke: string; fill: string; bar: string } => ({
+  stroke: `var(--agentic-dashboard-${token})`,
+  fill: `color-mix(in srgb, var(--agentic-dashboard-${token}) 16%, transparent)`,
+  bar: `color-mix(in srgb, var(--agentic-dashboard-${token}) 82%, var(--agentic-base-surface))`,
+})
+
 export const DASHBOARD_CHART_TONE_COLORS: Record<DashboardTone, { stroke: string; fill: string; bar: string }> = {
-  blue: {
-    stroke: '#2563eb',
-    fill: 'rgba(37, 99, 235, 0.16)',
-    bar: '#3b82f6',
-  },
-  green: {
-    stroke: '#047857',
-    fill: 'rgba(4, 120, 87, 0.16)',
-    bar: '#10b981',
-  },
-  amber: {
-    stroke: '#b45309',
-    fill: 'rgba(180, 83, 9, 0.16)',
-    bar: '#f59e0b',
-  },
-  rose: {
-    stroke: '#be123c',
-    fill: 'rgba(190, 18, 60, 0.14)',
-    bar: '#f43f5e',
-  },
-  slate: {
-    stroke: '#475569',
-    fill: 'rgba(71, 85, 105, 0.12)',
-    bar: '#64748b',
-  },
+  blue: chartTone('primary'),
+  green: chartTone('success'),
+  amber: chartTone('warning'),
+  rose: chartTone('danger'),
+  slate: chartTone('neutral'),
 }
 
 const formatNumber = (value: number): string => {
@@ -80,10 +66,10 @@ function ChartGridLines(props: {
       {ticks.map(tick => (
         <g key={tick}>
           {props.gridEnabled && <line x1={CHART_PADDING.left} x2={CHART_WIDTH - CHART_PADDING.right}
-            y1={props.y(tick)} y2={props.y(tick)} stroke="var(--agentic-base-dashboard-border, #d1d5db)"
+            y1={props.y(tick)} y2={props.y(tick)} stroke="var(--agentic-base-dashboard-border)"
             strokeOpacity={0.62} strokeWidth={0.8} />}
           <text x={CHART_PADDING.left - 4} y={props.y(tick)} dy="0.32em" textAnchor="end"
-            fill="var(--agentic-base-dashboard-text-tertiary, #6b7280)" fontSize="9">{formatNumber(tick)}</text>
+            fill="var(--agentic-base-dashboard-text-tertiary)" fontSize="9">{formatNumber(tick)}</text>
         </g>
       ))}
     </g>
@@ -187,12 +173,12 @@ export function DashboardLineAreaChart(props: {
         />
       ))}
       {series.slice(0, 1).map(point => (
-        <text key="start" x={CHART_PADDING.left} y={CHART_HEIGHT - 8} fill="var(--agentic-base-dashboard-text-tertiary, #6b7280)" fontSize="10">
+        <text key="start" x={CHART_PADDING.left} y={CHART_HEIGHT - 8} fill="var(--agentic-base-dashboard-text-tertiary)" fontSize="10">
           {clampLabel(point.tickLabel ?? point.label)}
         </text>
       ))}
       {series.length > 1 && series.slice(-1).map(point => (
-        <text key="end" x={CHART_WIDTH - CHART_PADDING.right} y={CHART_HEIGHT - 8} textAnchor="end" fill="var(--agentic-base-dashboard-text-tertiary, #6b7280)" fontSize="10">
+        <text key="end" x={CHART_WIDTH - CHART_PADDING.right} y={CHART_HEIGHT - 8} textAnchor="end" fill="var(--agentic-base-dashboard-text-tertiary)" fontSize="10">
           {clampLabel(point.tickLabel ?? point.label)}
         </text>
       ))}
@@ -269,7 +255,7 @@ export function DashboardBarChart(props: {
                 setTooltip(null)
               }}
             />
-            {index % labelStep === 0 && <text x={xPos + x.bandwidth() / 2} y={CHART_HEIGHT - 8} textAnchor="middle" fill="var(--agentic-base-dashboard-text-tertiary, #6b7280)" fontSize="9">
+            {index % labelStep === 0 && <text x={xPos + x.bandwidth() / 2} y={CHART_HEIGHT - 8} textAnchor="middle" fill="var(--agentic-base-dashboard-text-tertiary)" fontSize="9">
               {clampLabel(point.tickLabel ?? point.label)}
             </text>}
           </g>

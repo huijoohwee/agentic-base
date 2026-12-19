@@ -24,8 +24,8 @@ const iconByColumnType: Record<string, ComponentType<any>> = {
 
 const buttonStyle: React.CSSProperties = {
   minHeight: 28, display: 'inline-flex', alignItems: 'center', gap: 6,
-  border: '1px solid #d5dae2', borderRadius: 4, padding: '3px 7px',
-  color: '#334155', background: '#fff', font: 'inherit', cursor: 'pointer',
+  border: '1px solid var(--agentic-base-border)', borderRadius: 4, padding: '3px 7px',
+  color: 'var(--agentic-base-text-secondary)', background: 'var(--agentic-base-surface)', font: 'inherit', cursor: 'pointer',
 }
 const columnHeaderStyle: React.CSSProperties = {
   minHeight: 24, display: 'inline-flex', alignItems: 'center', gap: 6,
@@ -34,8 +34,8 @@ const columnHeaderStyle: React.CSSProperties = {
 }
 const popoverStyle: React.CSSProperties = {
   position: 'absolute', zIndex: 40, top: '100%', left: 0, minWidth: 190,
-  padding: 8, border: '1px solid #d5dae2', borderRadius: 6,
-  background: '#fff', color: '#172033', boxShadow: '0 8px 24px #17203324',
+  padding: 8, border: '1px solid var(--agentic-base-border)', borderRadius: 6,
+  background: 'var(--agentic-base-surface)', color: 'var(--agentic-base-text-primary)', boxShadow: 'var(--agentic-base-shadow-overlay)',
 }
 const columnMenuSurfaceStyle: React.CSSProperties = {
   position: 'fixed', zIndex: 2147483647, top: 0, left: 0,
@@ -113,22 +113,16 @@ function useDismissableColumnHeaderMenu(args: {
 }
 
 export function BaseTagChip({ value }: { value: string }) {
-  const palette = [
-    ['#f3f4f6', '#d1d5db', '#4b5563'], ['#eff6ff', '#bfdbfe', '#1d4ed8'],
-    ['#fefce8', '#fde68a', '#a16207'], ['#f0fdf4', '#bbf7d0', '#15803d'],
-    ['#fef2f2', '#fecaca', '#b91c1c'], ['#faf5ff', '#e9d5ff', '#6b21a8'],
-    ['#fff1f2', '#fecdd3', '#9f1239'], ['#fff7ed', '#fed7aa', '#9a3412'],
-  ]
+  const palette = ['neutral', 'primary', 'warning', 'success', 'danger', 'secondary', 'pink', 'orange']
   const key = value.trim().toLowerCase()
   const fixedTone = ({ todo: 0, doing: 1, done: 3, backlog: 0, wip: 1, blocked: 4, '1': 7, '2': 5, '3': 6, scalar: 4, map: 4, list: 4, pending: 7, keep: 3, remove: 4, accessibility: 1, 'brand profile': 0, token: 1, theme: 1, component: 1, guideline: 1, example: 1 } as Record<string, number>)[key]
   let hash = 0
   for (let index = 0; index < key.length; index += 1) hash = (hash * 31 + key.charCodeAt(index)) >>> 0
   const index = fixedTone ?? hash % palette.length
-  const tone = palette[index]!
-  const darkInk = ['#cbd5e1', '#93c5fd', '#fcd34d', '#86efac', '#fca5a5', '#d8b4fe', '#fda4af', '#fdba74'][index]
-  const ink = 'light-dark(' + tone[2] + ', ' + darkInk + ')'
-  const fill = 'light-dark(' + tone[0] + ', color-mix(in srgb, ' + darkInk + ' 10%, var(--agentic-base-surface, Canvas)))'
-  const border = 'light-dark(' + tone[1] + ', color-mix(in srgb, ' + darkInk + ' 52%, var(--agentic-base-surface, Canvas)))'
+  const token = 'var(--agentic-dashboard-' + palette[index]! + ')'
+  const ink = token
+  const fill = 'color-mix(in srgb, ' + token + ' 12%, var(--agentic-base-surface, Canvas))'
+  const border = 'color-mix(in srgb, ' + token + ' 40%, var(--agentic-base-surface, Canvas))'
   return <span title={value} style={{ display: 'inline-flex', alignItems: 'center', minWidth: 0, maxWidth: '100%', overflow: 'hidden', padding: '2px 8px', border: '1px solid ' + border, borderRadius: 4, background: fill, color: ink, whiteSpace: 'nowrap', fontSize: 12, lineHeight: '15px', fontWeight: 500 }}>
     <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value}</span>
   </span>
@@ -325,7 +319,7 @@ function BaseCellSelectPopover(props: AnyProps) {
     props.onUpdateCell({ rowId: meta.rowId, columnId: meta.colId, nextValue: String(value ?? '') })
     props.setEditingNull()
   }
-  return <section role="dialog" aria-label={`Choose ${meta.column.name}`} style={{ position: 'fixed', zIndex: 50, top: bounds.bottom + 4, left: bounds.left, minWidth: Math.max(180, bounds.width), padding: 8, border: '1px solid #d5dae2', borderRadius: 6, background: '#fff', boxShadow: '0 8px 24px #17203324' }}>
+  return <section role="dialog" aria-label={`Choose ${meta.column.name}`} style={{ position: 'fixed', zIndex: 50, top: bounds.bottom + 4, left: bounds.left, minWidth: Math.max(180, bounds.width), padding: 8, border: '1px solid var(--agentic-base-border)', borderRadius: 6, background: 'var(--agentic-base-surface)', boxShadow: 'var(--agentic-base-shadow-overlay)' }}>
     {options.length ? <section aria-label="Available values" style={{ display: 'grid', gap: 4, maxHeight: 240, overflowY: 'auto' }}>
       {options.map(value => {
         const selected = isMulti ? props.draft.split(/[\n,]/u).map((item: string) => item.trim()).includes(value) : props.draft === value
@@ -334,7 +328,7 @@ function BaseCellSelectPopover(props: AnyProps) {
           const next = new Set<string>(props.draft.split(/[\n,]/u).map((item: string) => item.trim()).filter(Boolean))
           if (next.has(value)) next.delete(value); else next.add(value)
           props.setDraft([...next].join(', '))
-        }} style={{ ...buttonStyle, justifyContent: 'flex-start', background: selected ? '#eff6ff' : '#fff' }}>
+        }} style={{ ...buttonStyle, justifyContent: 'flex-start', background: selected ? 'color-mix(in srgb, var(--agentic-base-accent) 12%, var(--agentic-base-surface))' : 'var(--agentic-base-surface)' }}>
           {selected ? <CheckSquare size={14} aria-label="Selected" /> : null}{value}
         </button>
       })}

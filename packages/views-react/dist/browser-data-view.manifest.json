@@ -63,13 +63,13 @@
     },
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.css",
-      "bytes": 27713,
-      "sha256": "b65cacafb21d31274e43b9cdf12aa565b075d0286cbd4803964fc57870c75740"
+      "bytes": 28127,
+      "sha256": "025d3fd7387487795533fd604d5e74fe866402ebc46c6f03c3992822d8d15cd3"
     },
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.pin.json",
       "bytes": 1024,
-      "sha256": "faf46b41288f9d8b61cbb14aeadd7230110cb884df62855259541203f1191b6a"
+      "sha256": "d126fc835ea8cb39eaff5cfba81a5e1e90887f82197a19975bd738a097e70912"
     },
     {
       "path": "packages/views-react/src/controls/icons.json",
@@ -79,12 +79,12 @@
     {
       "path": "packages/views-react/src/controls/icons.pin.json",
       "bytes": 285,
-      "sha256": "ca7743be106b7ac4cc3693e24ab42119e838570805ad1ce3ac36f93957c62fd5"
+      "sha256": "eb93f6684709e7ad38b0cce7bd76a4a70c6d3348ea1aea8c1a2db7f7b2209750"
     },
     {
       "path": "packages/views-react/src/dashboard/DashboardCharts.tsx",
-      "bytes": 11144,
-      "sha256": "513b1fb32b052a46d612d5660c7b5c73fee84df0f7707863fab9a1dc0adbd059"
+      "bytes": 11092,
+      "sha256": "6243cd4dc075bd3b276c434918ae18dc3806aae4bf5c03a50f9a2af4f16d4475"
     },
     {
       "path": "packages/views-react/src/kanban/KanbanCard.tsx",
@@ -168,8 +168,8 @@
     },
     {
       "path": "packages/views-react/src/table/BaseTableHost.tsx",
-      "bytes": 30430,
-      "sha256": "2b7683e3f42db751ae3ac1a57e9c305d82a8a4f47fae18f121b3573c3dcb74a6"
+      "bytes": 30334,
+      "sha256": "dab2146673c5ce1ef202f44e168704794c9d6e49e12320411da6fc7a73d0dc20"
     },
     {
       "path": "packages/views-react/src/table/ColumnsTableView.tsx",
@@ -230,8 +230,8 @@
   "outputs": [
     {
       "path": "browser-data-view.js",
-      "bytes": 397083,
-      "sha256": "bb0132cc66fb9caa1b19d3762ac3426141633125268beb54c314ef7a0a2e9be5"
+      "bytes": 396995,
+      "sha256": "a33ed70a5e1c97b6db542ce14a4aa6954e55cca9a185982e8c42df39a0a2a25b"
     },
     {
       "path": "dropdown-menus.js",
@@ -240,8 +240,8 @@
     },
     {
       "path": "browser-data-view.css",
-      "bytes": 65402,
-      "sha256": "6f82aaf88ed6f72c22d51750d7c816a74d73a2805e889c2d05d553417f3897b2"
+      "bytes": 65816,
+      "sha256": "6e36986d385d7feeb11468fa91e7a3de1e71dcc12605c31f4b12bdf670a85799"
     }
   ]
 }
