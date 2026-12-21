@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="color-scheme" content="light dark">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Multi-dimensional table demo: TikTok reel stream projected into a matrix view.">
+    <link rel="stylesheet" href="/demo/styles.css?v=34">
+    <link rel="stylesheet" href="/demo/browser-data-view.css?v=34">
+    <link rel="stylesheet" href="/demo/toolbar.css">
+    <title>multi-d-tiktok-demo · TikTok reels → multi-dimensional table</title>
+  </head>
+  <body data-agentic-typography class="agentic-form-controls">
+    <main class="shell agentic-dashboard-layout" aria-label="TikTok reels multi-dimensional table demo" data-selection-target="tiktok-multi-d-demo">
+      <header class="masthead agentic-dashboard-header">
+        <div>
+          <p class="eyebrow">LOCAL · OFFLINE · MULTI-DIMENSIONAL TABLE</p>
+          <h1 data-dashboard-primitive="heading">multi-d-tiktok-demo</h1>
+          <p class="lede">A TikTok reel stream loaded into agentic-base and projected through the shared Multi-dimensional Table (matrix) view. Reuse the real <code>createBaseEngine</code>, <code>view.project</code>, and <code>mountDataView</code> — no mock table.</p>
+        </div>
+        <p id="source" class="connection" role="status">Source: sample reels</p>
+      </header>
+
+      <section id="setup" class="panel agentic-dashboard-card" aria-labelledby="setup-title">
+        <h2 id="setup-title">Load the TikTok reel stream</h2>
+        <p>Seed a local base with TikTok reels, then inspect them as a flat table or a multi-dimensional matrix (objective × status).</p>
+        <div class="projection-options">
+          <button id="load-sample" class="primary" type="button">Load sample reels</button>
+          <button id="fetch-live" class="secondary" type="button">Fetch live from gateway</button>
+          <input id="gateway-url" class="secondary" type="url" value="http://127.0.0.1:8765" readonly aria-label="Proxied agentic-gateway target" style="min-width:16rem;opacity:.75" title="Proxied via /gateway-mcp (set GATEWAY_URL on the dev server)">
+        </div>
+      </section>
+
+      <section id="workspace" class="agentic-dashboard-sections" aria-label="TikTok reels workspace" hidden>
+        <section class="panel agentic-dashboard-card" aria-labelledby="feed-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="feed-title" class="title-with-icon">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 8l3 2-3 2z"/></svg>
+                <span>Reel feed preview</span>
+              </h2>
+              <p class="muted">Metadata-based reel cards from the current TikTok feed snapshot</p>
+            </div>
+          </div>
+          <section id="feed-host" class="reel-feed" role="region" aria-label="TikTok reel feed preview"></section>
+        </section>
+
+        <section class="panel agentic-dashboard-card" aria-labelledby="views-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="views-title" class="title-with-icon">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/></svg>
+                <span>Views</span>
+              </h2>
+              <p id="revision" class="muted">Base revision pending</p>
+            </div>
+            <div class="projection-options" role="group" aria-label="Projection options">
+              <label class="view-picker">
+                <span class="view-picker-label agentic-fact-label">Projection</span>
+                <select id="view-kind">
+                  <option value="matrix" selected>Multi-dimensional (matrix)</option>
+                  <option value="table">Flat table</option>
+                </select>
+              </label>
+              <label id="row-picker" class="view-picker">
+                <span class="view-picker-label agentic-fact-label">Row dimension</span>
+                <select id="row-field">
+                  <option value="objective" selected>Objective</option>
+                  <option value="status">Status</option>
+                  <option value="campaign">Campaign</option>
+                  <option value="budget_mode">Budget mode</option>
+                </select>
+              </label>
+              <label id="col-picker" class="view-picker">
+                <span class="view-picker-label agentic-fact-label">Column dimension</span>
+                <select id="col-field">
+                  <option value="status" selected>Status</option>
+                  <option value="objective">Objective</option>
+                  <option value="campaign">Campaign</option>
+                  <option value="budget_mode">Budget mode</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <p id="message" class="message" role="status" aria-live="polite"></p>
+          <div id="view-toolbar"></div>
+          <section id="table-host" class="table-host" role="region" aria-label="TikTok reels multi-dimensional table"></section>
+        </section>
+
+        <section class="panel agentic-dashboard-card" aria-labelledby="stream-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="stream-title" class="title-with-icon">
+                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M3 9h18M3 15h18"/></svg>
+                <span>TikTok reel stream</span>
+              </h2>
+              <p class="muted">Individual reel records loaded from the feed</p>
+            </div>
+          </div>
+          <section id="stream-host" class="table-host" role="region" aria-label="TikTok reel stream (flat table)"></section>
+        </section>
+      </section>
+
+      <footer class="agentic-dashboard-detail">
+        <span>Origin-scoped IndexedDB</span>
+        <span id="offline-state">Offline app shell pending</span>
+        <span>No account · No sync · No server store</span>
+      </footer>
+    </main>
+    <script type="module" src="/demo/multi-d-tiktok-demo.mjs?v=5"></script>
+  </body>
+</html>

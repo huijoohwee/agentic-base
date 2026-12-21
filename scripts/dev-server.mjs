@@ -46,7 +46,48 @@ function safePath(urlPath) {
   return resolve(root, `.${urlPath}`);
 }
 
+const gatewayUrl = (process.env.GATEWAY_URL ?? 'http://127.0.0.1:8765').replace(/\/$/, '');
+
 const server = createServer(async (request, response) => {
+  // Same-origin proxy so demos can call a hosted agentic-gateway MCP without CORS.
+  if (request.url === '/gateway-mcp') {
+    const origin = 'http://' + host + ':' + port;
+    if (request.method !== 'POST') { response.writeHead(405, { allow: 'POST' }).end(); return; }
+    if (request.headers.origin !== origin || request.headers.host !== origin.slice(7)) {
+      response.writeHead(403).end(); return;
+    }
+    if (request.headers['content-type'] !== 'application/json') { response.writeHead(415).end(); return; }
+    let payload;
+    try {
+      const chunks = [];
+      let bytes = 0;
+      for await (const chunk of request) {
+        bytes += chunk.length;
+        if (bytes > 16384) { response.writeHead(413).end(); return; }
+        chunks.push(chunk);
+      }
+      payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    } catch { response.writeHead(400).end(); return; }
+    const name = payload?.params?.name;
+    const args = payload?.params?.arguments;
+    const allowedTool = name === 'gateway.tiktok_ads.call_readonly' && ['campaign/get', 'ad/get'].includes(args?.tool)
+      || name === 'gateway.hosted_mcp.call_readonly' && (
+        args?.provider === 'tiktok-adlib' && args.tool === 'ad/detail'
+        || args?.provider === 'tiktok-asset' && args.tool === 'video/info');
+    if (payload?.method !== 'tools/call' || !allowedTool) { response.writeHead(403).end(); return; }
+    try {
+      const upstream = await fetch(gatewayUrl + '/mcp', {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+      });
+      const text = await upstream.text();
+      response.writeHead(upstream.status, { 'content-type': upstream.headers.get('content-type') ?? 'application/json', 'cache-control': 'no-store' }).end(text);
+    } catch {
+      response.writeHead(502, { 'content-type': 'application/json' }).end(JSON.stringify({ error: { message: 'Gateway unavailable' } }));
+    }
+    return;
+  }
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     response.writeHead(405, { allow: 'GET, HEAD' }).end();
     return;
@@ -68,7 +109,7 @@ const server = createServer(async (request, response) => {
       'content-length': body.byteLength,
     };
     if (actual === resolve(root, 'sheets/dist/index.html')) headers['content-security-policy'] = demoReportOnlyCsp;
-    if (actual === resolve(root, 'demo/index.html')) {
+    if (actual.startsWith(resolve(root, 'demo') + sep) && actual.endsWith('.html')) {
       headers['content-security-policy-report-only'] = demoReportOnlyCsp;
     }
     if (actual === resolve(root, 'sw.js')) headers['service-worker-allowed'] = '/';
