@@ -63,13 +63,13 @@
     },
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.css",
-      "bytes": 28127,
-      "sha256": "025d3fd7387487795533fd604d5e74fe866402ebc46c6f03c3992822d8d15cd3"
+      "bytes": 28441,
+      "sha256": "60ee45c4547bbfd3119f4aa647184410707fa9ee28bae4b451a54c7d11f11b1a"
     },
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.pin.json",
       "bytes": 1024,
-      "sha256": "24bc7c203244c3730bc5d9d51e4515727bb5351124ccd2954c0cb4023787f6cb"
+      "sha256": "c543eee7335a4a3a3260e9102844d0eaacdf2d04ba36bdfa4060fff6d538743e"
     },
     {
       "path": "packages/views-react/src/controls/icons.json",
@@ -79,7 +79,7 @@
     {
       "path": "packages/views-react/src/controls/icons.pin.json",
       "bytes": 285,
-      "sha256": "70ad243711f9e0598f7dee09d32d408068c290aa2b0c70ad36b86a3c9a3d0768"
+      "sha256": "7716dd010a76832aef28e598422b8abc3eb38d34950319937329b82fd4f05a57"
     },
     {
       "path": "packages/views-react/src/dashboard/DashboardCharts.tsx",
@@ -231,17 +231,17 @@
     {
       "path": "browser-data-view.js",
       "bytes": 398617,
-      "sha256": "e35c4662945deeca92d9fbeba1238c4e84bf693741b5a9329d0a625ac3b7278d"
+      "sha256": "801eeaa6d7e03b9ea3fbb27a5696ba760dbd66783de124f76d528cf0a25817ba"
     },
     {
       "path": "dropdown-menus.js",
       "bytes": 24952,
-      "sha256": "8a89dfa04cafe6753866d7d78ccf2304638ea7808304b8f53eb17b151ef302b7"
+      "sha256": "b48a5eef3391499609bd854da5a06a5e86ff2ff7bd3d11a2151fa54ea071bb59"
     },
     {
       "path": "browser-data-view.css",
-      "bytes": 66712,
-      "sha256": "868e5c61c2df167dcd8879f1fb3d9984833f928e906cdf23253121beb7f3ccb4"
+      "bytes": 67026,
+      "sha256": "556f05a0a997210a6d6add516d73c86189a43630b8925902f94267d8d78b3c67"
     }
   ]
 }
