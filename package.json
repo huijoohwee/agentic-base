@@ -85,7 +85,7 @@
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "agentic-design-system": "github:huijoohwee/agentic-design-system#20a40e75df063c251e37d158ebe4b924843bac1a",
-    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/46b1b2b0ecba8ceaa4115d2c05292ba5e4137727",
+    "agentic-os": "https://codeload.github.com/huijoohwee/agentic-os/tar.gz/11167adbfd114b8d177e6423f47fecd814c4b887",
     "d3": "7.9.0",
     "esbuild": "0.25.12",
     "jsdom": "26.1.0",
