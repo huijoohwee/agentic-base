@@ -38,7 +38,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: huijoohwee/agentic-graph
-          ref: d1ceb971168ce8dad819e3bcce27280297f830ee
+          ref: 10ed397d2c3087dc3198a0e4f152d0181d27c569
           path: graph-consumer
           persist-credentials: false
           sparse-checkout-cone-mode: false
