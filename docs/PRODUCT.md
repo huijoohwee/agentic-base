@@ -46,3 +46,9 @@ The `sheets/` module implements `sheets/workbook/v1` alongside, rather than insi
 One IndexedDB transaction checks the current identity/revision and writes the accepted workbook plus up to 64 SHA-256-bound operation receipts. Exact retained retries return the same receipt; stale/expired or mismatched replay rejects. Download exports accepted state. Restore advances the live revision; explicit imported clone replaces the active workbook with a new identity/revision 1 and retains source provenance. Import errors preserve accepted data; users download the current workbook before replacing it. Browser-origin storage is not a durable backup or an authentication boundary.
 
 The workbook grid is Sheets-owned. It consumes the exact generated Design System shared UI profile and its license; it is not a second Base record renderer. No external workbook engine, remote function, sync store, model call, telemetry or Univer material/dependency is added. Existing Base exports/data remain independent.
+
+## Place and listing records
+
+Places of interest, directory entries and listings use the existing Table, Multi-dimensional Table and Kanban views. Each stays a consumer-owned record with its own stable ID, source, source date, licence and verification status. Base adds no place schema, map, geometry store or route calculation. `agentic-geo` owns geometry and routing, and the consumer owns the map.
+
+A consumer can store a computed journey as ordinary fields: destination ID, mode, minutes, metres, basis (`street-network`, `transit-model` or `straight-line`), network ID and network source date. Keep the basis field visible wherever minutes are sorted, filtered or grouped, because values with different bases are not comparable. Leave minutes empty when a place is off the network or unreachable. Zero would sort it first. Recompute journeys when the network ID changes. No Base code changes for this contract.
