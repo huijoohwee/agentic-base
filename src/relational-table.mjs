@@ -205,7 +205,23 @@ function computeGroupAggregates(groupRows, columns) {
   return Object.freeze(aggregates);
 }
 
-export function queryRelationalTable(table, { filters = [], sorts = [], groupBy = null, search = '' } = {}) {
+/** Collect rows by one column's value, in the order each value first appears. */
+function bucketRows(rows, columnId) {
+  const buckets = new Map();
+  for (const row of rows) {
+    const rawVal = row[columnId], list = cellList(rawVal), key = list ? list.join(', ') : (rawVal === undefined || rawVal === '' ? null : rawVal);
+    const mapKey = key === null ? 'null:' : `${typeof key}:${String(key)}`;
+    if (!buckets.has(mapKey)) buckets.set(mapKey, { key, rows: [] });
+    buckets.get(mapKey).rows.push(row);
+  }
+  return buckets;
+}
+
+/**
+ * Filter, search, sort and group a table. `splitBy` adds a cross-tab: every group and the result itself carry one entry per
+ * value of that column, in the same order, so a host can lay out groups as rows and splits as columns with totals.
+ */
+export function queryRelationalTable(table, { filters = [], sorts = [], groupBy = null, splitBy = null, search = '' } = {}) {
   plainObject(table, 'table');
   assert(Array.isArray(table.columns) && Array.isArray(table.rows), 'INVALID_SCHEMA', 'Expected a relational table');
   assert(Array.isArray(filters) && Array.isArray(sorts) && typeof search === 'string', 'INVALID_QUERY', 'Invalid query parameters');
@@ -220,6 +236,10 @@ export function queryRelationalTable(table, { filters = [], sorts = [], groupBy 
   if (groupBy !== null && groupBy !== undefined && groupBy !== '') {
     requireText(groupBy, 'groupBy', 'INVALID_QUERY');
     assert(columnMap.has(groupBy) || groupBy === table.primaryKey, 'INVALID_QUERY', `Unknown groupBy column "${groupBy}"`);
+  }
+  if (splitBy !== null && splitBy !== undefined && splitBy !== '') {
+    requireText(splitBy, 'splitBy', 'INVALID_QUERY');
+    assert(groupBy && splitBy !== groupBy && (columnMap.has(splitBy) || splitBy === table.primaryKey), 'INVALID_QUERY', 'splitBy needs a groupBy and a different known column');
   }
   const needle = search.trim().toLowerCase();
   const matched = table.rows.filter(row => {
@@ -239,18 +259,15 @@ export function queryRelationalTable(table, { filters = [], sorts = [], groupBy 
   }
   const orderedRows = Object.freeze(indexed.map(e => e.row));
   if (groupBy === null || groupBy === undefined || groupBy === '') return Object.freeze({ rows: orderedRows, groups: Object.freeze([]) });
-  const buckets = new Map();
-  for (const row of orderedRows) {
-    const rawVal = row[groupBy], list = cellList(rawVal), key = list ? list.join(', ') : (rawVal === undefined || rawVal === '' ? null : rawVal);
-    const mapKey = key === null ? 'null:' : `${typeof key}:${String(key)}`;
-    if (!buckets.has(mapKey)) buckets.set(mapKey, { key, rows: [] });
-    buckets.get(mapKey).rows.push(row);
-  }
-  const groups = Object.freeze([...buckets.values()].map(b => {
-    const rows = Object.freeze(b.rows);
-    return Object.freeze({ key: b.key, count: rows.length, rows, aggregates: computeGroupAggregates(rows, table.columns) });
-  }));
-  return Object.freeze({ rows: orderedRows, groups });
+  const summarize = (key, rows) => ({ key, count: rows.length, rows: Object.freeze(rows), aggregates: computeGroupAggregates(rows, table.columns) });
+  const splitKeys = splitBy ? bucketRows(orderedRows, splitBy) : null;
+  assert(!splitKeys || splitKeys.size <= RELATIONAL_TABLE_LIMITS.maxColumns, 'LIMIT_EXCEEDED', `splitBy supports up to ${RELATIONAL_TABLE_LIMITS.maxColumns} different values`);
+  const split = rows => {
+    const own = bucketRows(rows, splitBy);
+    return Object.freeze([...splitKeys].map(([mapKey, { key }]) => Object.freeze(summarize(key, own.get(mapKey)?.rows ?? []))));
+  };
+  const groups = Object.freeze([...bucketRows(orderedRows, groupBy).values()].map(({ key, rows }) => Object.freeze({ ...summarize(key, rows), ...(splitKeys ? { splits: split(rows) } : {}) })));
+  return Object.freeze({ rows: orderedRows, groups, ...(splitKeys ? { splits: split(orderedRows), totals: computeGroupAggregates(orderedRows, table.columns) } : {}) });
 }
 
 function assertSafeBoundedPattern(source, flags = '') {

@@ -53,8 +53,8 @@
     },
     {
       "path": "packages/views-react/src/browser/index.ts",
-      "bytes": 448,
-      "sha256": "15b68dcf1145f0491fc10b595ab93d71c518806690d43df974035edbca526e6d"
+      "bytes": 547,
+      "sha256": "77aa164e8797b0c414c0ab9b33f6015b941de25808d6b196f23b3dd323e2b6ea"
     },
     {
       "path": "packages/views-react/src/browser/mountBrowserView.ts",
@@ -222,16 +222,31 @@
       "sha256": "df86022604476d7261103f989067d06502eadf66728b426687c791f56dbdf332"
     },
     {
+      "path": "src/errors.mjs",
+      "bytes": 1437,
+      "sha256": "2d12b2ea93767082635699234d522b7d4a9a90f111e65b771ada4fe4525fbd67"
+    },
+    {
       "path": "src/record-links.mjs",
       "bytes": 5922,
       "sha256": "e93cb76b0b59b60af426be88b8bbd5b6ba1357ee771c1905ddfc339ba73003dc"
+    },
+    {
+      "path": "src/relational-table.mjs",
+      "bytes": 38816,
+      "sha256": "416933a3d0c304a5975ddb8111d34f33b5862f3f2782cfd9c57ddfac6964293f"
+    },
+    {
+      "path": "src/schema.mjs",
+      "bytes": 10750,
+      "sha256": "6ce0ee8b971b81d8c3998b7da0ab80db6a791356d396c311423df9736b061c2f"
     }
   ],
   "outputs": [
     {
       "path": "browser-data-view.js",
-      "bytes": 398798,
-      "sha256": "e5a47f044738649c0e5768921de80c477b211f43105a825b7620b4f2e514fc9d"
+      "bytes": 409251,
+      "sha256": "1d482ab9f4e0bda0d2f32cfa26e5f827f09a6ee0d19d6f9dcc5fe64d17452960"
     },
     {
       "path": "dropdown-menus.js",

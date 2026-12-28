@@ -23,6 +23,10 @@ Use `field.set` with a base revision, table ID and field definition to add or ed
 
 Use `createRecordFieldIndex(tables, records)` on an authorized snapshot for picker choices and incoming and outgoing links. Load the linked table workspace with `loadRecordWorkspace()`, passing the host’s operation runner and shared table renderer. Load the reusable editor and picker with `loadRecordFieldControls()`. Both accept save callbacks so the host owns persistence. In the local app, open a column menu and choose **Edit field**, or open **Linked records** to add a field and follow links between rows. Bookmarks restore the table and selected record.
 
+### Summaries and cross-tabs
+
+`queryRelationalTable` from `@agentic-base/views-react/relational-table` filters, sorts and groups a table, with count, sum, average, minimum and maximum for each numeric column. Set `groupBy` for the rows and `splitBy` for the columns of a cross-tab. Every group then has one `splits` entry per column value, in the same order, including the empty ones. The result carries `splits` and `totals` for the column and grand totals. The offline browser data-view bundle exports the same function.
+
 ## Local demo
 
 Requires Node.js 22 or later for the development scripts. No package install is needed.

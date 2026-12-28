@@ -111,12 +111,15 @@ export type GroupColumnAggregate = Readonly<{
   count: number;
 }>;
 
-export type RelationalGroup = Readonly<{
+export type RelationalSplit = Readonly<{
   key: unknown;
   count: number;
   rows: readonly RelationalRow[];
   aggregates: Readonly<Record<string, GroupColumnAggregate>>;
 }>;
+
+/** `splits` is present when the query sets `splitBy`, with one entry per value in the same order for every group. */
+export type RelationalGroup = RelationalSplit & Readonly<{ splits?: readonly RelationalSplit[] }>;
 
 export function queryRelationalTable(
   table: RelationalTable,
@@ -124,11 +127,14 @@ export function queryRelationalTable(
     filters?: readonly RelationalFilterPredicate[];
     sorts?: readonly RelationalSortKey[];
     groupBy?: string | null;
+    splitBy?: string | null;
     search?: string;
   },
 ): Readonly<{
   rows: readonly RelationalRow[];
   groups: readonly RelationalGroup[];
+  splits?: readonly RelationalSplit[];
+  totals?: Readonly<Record<string, GroupColumnAggregate>>;
 }>;
 
 export type ValidationRule =
