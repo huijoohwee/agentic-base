@@ -1,5 +1,6 @@
 export { mountDataView, DATA_VIEW_BROWSER_LIMITS } from './DataViewBrowserAdapter'
 export { createRecordRelation, createRecordLinkCodec } from '../../../../src/record-links.mjs'
+export { defineRelationalTable, queryRelationalTable } from '../../../../src/relational-table.mjs'
 export type { DataViewBrowserHandle, DataViewBrowserState } from './DataViewBrowserAdapter'
 export { mountDashboardChart, type DashboardChartState } from './DashboardChartBrowser'
 export { mountRecordViewToolbar, type RecordViewToolbarState } from './RecordViewToolbar'

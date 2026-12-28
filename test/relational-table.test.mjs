@@ -447,3 +447,22 @@ test('chained multi-hop rollups, object-map lookup resolution, composite validat
   assert.equal(bars.get('t2:hours').barRatio, 0);
 });
 
+test('splitBy adds an aligned cross-tab with empty cells, column totals and a grand total', () => {
+  const orders = defineRelationalTable({ id: 'orders', name: 'Orders', columns: [{ id: 'id', kind: 'text' }, { id: 'region', kind: 'select' }, { id: 'stage', kind: 'select' }, { id: 'amount', kind: 'number' }],
+    rows: [['a', 'East', 'Won', 10], ['b', 'West', 'Open', 5], ['c', 'East', 'Won', 30], ['d', 'East', 'Open', null], ['e', 'West', '', 7]].map(([id, region, stage, amount]) => ({ id, region, stage, amount })) });
+  const table = queryRelationalTable(orders, { groupBy: 'region', splitBy: 'stage' });
+  const sums = list => list.map(({ key, count, aggregates }) => [key, count, aggregates.amount.sum]);
+  assert.deepEqual(table.groups.map(group => [group.key, sums(group.splits)]), [
+    ['East', [['Won', 2, 40], ['Open', 1, 0], [null, 0, 0]]],
+    ['West', [['Won', 0, 0], ['Open', 1, 5], [null, 1, 7]]],
+  ]);
+  assert.deepEqual(sums(table.splits), [['Won', 2, 40], ['Open', 2, 5], [null, 1, 7]]);
+  assert.equal(table.groups[1].splits[0].aggregates.amount.avg, null);
+  assert.equal(table.totals.amount.sum, 52); assert.equal(table.totals.amount.sum, table.groups.reduce((sum, group) => sum + group.aggregates.amount.sum, 0));
+  assert.ok(Object.isFrozen(table.splits) && Object.isFrozen(table.groups[0].splits[0].rows));
+  assert.deepEqual(Object.keys(queryRelationalTable(orders, { groupBy: 'region' })), ['rows', 'groups']);
+  assert.equal(queryRelationalTable(orders, { filters: [{ columnId: 'amount', operator: 'gt', value: 6 }], groupBy: 'region', splitBy: 'stage' }).splits.length, 2);
+  for (const query of [{ splitBy: 'stage' }, { groupBy: 'region', splitBy: 'region' }, { groupBy: 'region', splitBy: 'missing' }]) assert.throws(() => queryRelationalTable(orders, query), { code: 'INVALID_QUERY' });
+  const wide = defineRelationalTable({ id: 'wide', name: 'Wide', columns: [{ id: 'id', kind: 'text' }, { id: 'kind', kind: 'text' }], rows: Array.from({ length: 65 }, (_, n) => ({ id: `r${n}`, kind: 'x' })) });
+  assert.throws(() => queryRelationalTable(wide, { groupBy: 'kind', splitBy: 'id' }), { code: 'LIMIT_EXCEEDED' });
+});
