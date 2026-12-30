@@ -30,9 +30,11 @@ must follow the same run-owned isolation instead of clearing an origin or browse
 
 Keep `packages/views-react/dist` and its source manifest as the generated offline distribution
 artifact. Rebuild and compare it through `npm run build:browser-data-view` and
-`npm run check:browser-data-view`; do not retire it as a cache. Keep the active dependency install
-bound to `package-lock.json` for offline development. Use the shared Agentic OS storage owner for
-one exact retained quarantine target when measured bytes justify compression; size, age and the
+`npm run check:browser-data-view`; do not retire it as a cache. `browser-data-view.js` works alone.
+It also exports `reactRuntime`, the React it contains, so a page can build its other views against it
+and ship React once. Keep the active dependency install bound to `package-lock.json` for offline
+development. Use the shared Agentic OS storage owner for one exact retained quarantine target when
+measured bytes justify compression; size, age and the
 `node_modules` name alone do not authorize retirement. Record validation wall time separately from
 allocated bytes; a browser pass is functional evidence, not a storage benchmark or data backup. For
 command-level CPU/RSS, use the shared Agentic OS receipt when it owns the run; do not infer browser
