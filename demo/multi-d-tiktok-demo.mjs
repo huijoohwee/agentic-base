@@ -1,5 +1,5 @@
 import { createBaseEngine, IndexedDBAdapter } from '../src/index.mjs';
-import { mountDataView, mountRecordViewToolbar } from './browser-data-view.js?v=34';
+import { mountDataView, mountRecordViewToolbar } from './browser-data-view.js?v=35';
 
 const BASE_ID = 'tiktok_reels_base_v1';
 const TABLE_ID = 'tiktok_reels_v3';

@@ -1,5 +1,5 @@
 import type { ViewModel, ViewRow } from '../kanban/KanbanHostContext'
-import { dayInCalendarTimeZone, isValidCalendarTimeZone, parseCalendarDate } from './dates'
+import { addCalendarDays, dayInCalendarTimeZone, isValidCalendarTimeZone, parseCalendarDate } from './dates'
 
 export type CalendarConfig = { startColumnId: string | null; endColumnId: string | null; timeZone: string; month: string }
 export type CalendarDay = { date: string; inMonth: boolean; rows: ViewRow[] }
@@ -37,6 +37,23 @@ export function visibleCalendarDays(days: CalendarDay[]): CalendarDay[] {
 
 export function calendarDateLabel(date: string, options: Intl.DateTimeFormatOptions, locale?: string): string {
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
+}
+
+/**
+ * The date cells that move a record from one day to another. A span keeps its length, and `from: null` schedules a
+ * record that has no start. Timestamps return null: a day alone cannot say which time they should move to.
+ */
+export function moveCalendarRecord(view: ViewModel, config: CalendarConfig, row: ViewRow, from: string | null, to: string): Record<string, string> | null {
+  const read = (id: string | null) => String(row.cells[view.columns.findIndex(column => column.id === id)] ?? '').trim()
+  const startRaw = read(config.startColumnId), endRaw = config.endColumnId ? read(config.endColumnId) : ''
+  if (!config.startColumnId || !parseCalendarDate(to) || from === to) return null
+  if (!startRaw) return from === null ? { [config.startColumnId]: to } : null
+  const start = parseCalendarDate(startRaw), end = endRaw ? parseCalendarDate(endRaw) : null, day = from ? parseCalendarDate(from) : null
+  if (start?.kind !== 'civil' || !day || (endRaw && end?.kind !== 'civil')) return null
+  const shift = Math.round((Date.parse(`${to}T00:00:00Z`) - day.value) / 86_400_000)
+  const next: Record<string, string> = { [config.startColumnId]: addCalendarDays(start.day, shift) }
+  if (config.endColumnId && end) next[config.endColumnId] = addCalendarDays(end.day, shift)
+  return Object.values(next).every(value => parseCalendarDate(value)) ? next : null
 }
 
 export function projectCalendarView(view: ViewModel, config: CalendarConfig): CalendarProjection {

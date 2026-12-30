@@ -1,15 +1,21 @@
 import React from 'react'
-import { ArrowDownUp, ChevronLeft, ChevronRight, Columns3, Download, Filter, Layers, LayoutGrid, Search, Table2 } from 'lucide-react'
+import {
+  ArrowDownUp, BookmarkMinus, BookmarkPlus, Bookmark, CalendarDays, ChevronLeft, ChevronRight, Columns3, Download,
+  Filter, Layers, LayoutGrid, Redo2, Search, Table2, Undo2,
+} from 'lucide-react'
 import { TableToolbar } from 'agentic-design-system/react/viewer'
 import { mountBrowserView } from './mountBrowserView'
 
-const layouts = { table: ['Table', Table2], multiDimensional: ['Multi-dimensional table', Layers], kanban: ['Kanban', Columns3] } as const
-const actions = { search: Search, filter: Filter, sort: ArrowDownUp, previous: ChevronLeft, next: ChevronRight }
+const layouts = { table: ['Table', Table2], multiDimensional: ['Multi-dimensional table', Layers], kanban: ['Kanban', Columns3], calendar: ['Calendar', CalendarDays] } as const
+// A calendar needs date columns, so a host offers it only when its records have some.
+const standardLayouts = ['table', 'multiDimensional', 'kanban'] as const
+const actions = { search: Search, filter: Filter, sort: ArrowDownUp, undo: Undo2, redo: Redo2, saveView: BookmarkPlus, deleteView: BookmarkMinus, previous: ChevronLeft, next: ChevronRight }
 type ExportAction = { id: string; label: string; invoke: () => void }
 type Layout = keyof typeof layouts
 type Action = { id: keyof typeof actions; label: string; pressed?: boolean; disabled?: boolean; invoke: () => void }
 export type RecordViewToolbarState = {
-  label: string; layout: Layout; onLayoutChange: (layout: Layout) => void
+  label: string; layout: Layout; layouts?: readonly Layout[]; onLayoutChange: (layout: Layout) => void
+  views?: { items: readonly { id: string; label: string }[]; selected: string | null; noneLabel: string; onSelect: (id: string | null) => void }
   actions: readonly Action[]; status?: string; exports?: readonly ExportAction[]
 }
 
@@ -18,6 +24,14 @@ function snapshot(input: RecordViewToolbarState): RecordViewToolbarState {
     || typeof input.label !== 'string' || !input.label.trim() || input.label.length > 256
     || (input.status !== undefined && (typeof input.status !== 'string' || input.status.length > 256))
     || !Array.isArray(input.actions) || input.actions.length > Object.keys(actions).length) throw new TypeError('Invalid record toolbar.')
+  const offered = input.layouts ?? standardLayouts
+  if (!Array.isArray(offered) || !offered.includes(input.layout) || new Set(offered).size !== offered.length
+    || offered.some(layout => !Object.hasOwn(layouts, layout))) throw new TypeError('Invalid record toolbar layouts.')
+  const { views } = input
+  if (views && (!Array.isArray(views.items) || views.items.length > 64 || typeof views.onSelect !== 'function'
+    || [views.noneLabel, ...views.items.flatMap(item => [item?.id, item?.label])].some(text => typeof text !== 'string' || !text.trim() || text.length > 160)
+    || new Set(views.items.map(item => item.id)).size !== views.items.length
+    || (views.selected !== null && !views.items.some(item => item.id === views.selected)))) throw new TypeError('Invalid saved views.')
   const ids = new Set<string>()
   const controls = input.actions.map(action => {
     if (!action || !Object.hasOwn(actions, action.id) || ids.has(action.id) || typeof action.invoke !== 'function'
@@ -35,7 +49,7 @@ function snapshot(input: RecordViewToolbarState): RecordViewToolbarState {
     exportIds.add(action.id)
     return { ...action }
   })
-  return { ...input, actions: controls, exports }
+  return { ...input, layouts: offered, actions: controls, exports }
 }
 
 function Controls({ state }: { state: RecordViewToolbarState }) {
@@ -53,9 +67,17 @@ function Controls({ state }: { state: RecordViewToolbarState }) {
     <label className="base-layout-picker" title={'View layout · ' + name}>
       <LayoutGrid aria-hidden="true" /><Icon aria-hidden="true" />
       <select aria-label="View layout" value={state.layout} onChange={event => state.onLayoutChange(event.target.value as Layout)}>
-        {Object.entries(layouts).map(([value, [label]]) => <option key={value} value={value}>{label}</option>)}
+        {(state.layouts ?? standardLayouts).map(value => <option key={value} value={value}>{layouts[value][0]}</option>)}
       </select>
     </label>
+    {state.views && <label className="base-layout-picker base-saved-view-picker" title="Saved view">
+      <Bookmark aria-hidden="true" />
+      <span aria-hidden="true">{state.views.items.find(item => item.id === state.views?.selected)?.label ?? state.views.noneLabel}</span>
+      <select aria-label="Saved view" value={state.views.selected ?? ''} onChange={event => state.views?.onSelect(event.target.value || null)}>
+        <option value="">{state.views.noneLabel}</option>
+        {state.views.items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+      </select>
+    </label>}
     <span role="status" className="base-record-count">{state.status}</span>
     {Boolean(state.exports?.length) && <button ref={trigger} type="button" title="Export view" aria-label="Export view"
       aria-expanded={exportOpen} aria-controls={panelId} onClick={() => { setError(''); setExportOpen(!exportOpen) }}>

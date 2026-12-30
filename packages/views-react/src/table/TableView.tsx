@@ -5,6 +5,7 @@ import type { ViewColumnType } from './ViewColumnType'
 import { columnTypeToBaseKind, defaultColumnTypeForInferredKind } from './ViewColumnType'
 import { useTableHost, type DataViewFieldLineMode, type DataViewRowHeightPreset } from './TableHostContext'
 import { TableCore } from './TableCore'
+import { editableCellProps } from './cellFocus'
 import { ColumnsTableView } from './ColumnsTableView'
 import { buildRowSelectionHierarchy, readRowSelectionStates, readRowSelectionState, toggleHierarchicalRowSelection } from './rowSelection'
 import { Plus } from 'lucide-react'
@@ -22,6 +23,8 @@ export type TableViewProps = {
   visibleColumnIds?: string[] | null
   columnTypesById?: Record<string, ViewColumnType> | null
   canMutate: boolean
+  /** Rows such as group headings that stay read-only while the table is editable. */
+  isRowReadOnly?: (rowId: string) => boolean
   canConfigure?: boolean
   onUpdateCell: (args: { rowId: string; columnId: string; nextValue: string }) => void
   onActivateRow?: (rowId: string) => void
@@ -416,6 +419,7 @@ export const TableView = React.memo(function TableView(props: TableViewProps) {
                 const uiType = (columnTypesById && columnTypesById[c.id]) || defaultColumnTypeForInferredKind(c.kind)
                 const baseKind = columnTypeToBaseKind(uiType)
                 const isEditing = editing?.rowId === r.id && editing?.colId === c.id
+                const canEditCell = canMutate && !props.isRowReadOnly?.(r.id)
                 const cellBase = `${cellPaddingClassName} overflow-hidden border-b ${themeTokens.table.cellBorder} align-top`
                 if (isEditing) {
                   const isSelect = baseKind === 'select' && uiType !== 'checkbox'
@@ -454,6 +458,7 @@ export const TableView = React.memo(function TableView(props: TableViewProps) {
                         <InlineTextCellEditor
                           key={`${r.id}:${c.id}`}
                           ariaLabel={`Edit ${c.name}`}
+                          columnType={uiType}
                           initialValue={value}
                           textClassName={themeTokens.text.primary}
                           markdownCommandContextText={rowInlineMediaCommandContext}
@@ -477,12 +482,12 @@ export const TableView = React.memo(function TableView(props: TableViewProps) {
                     onClick={(e) => {
                       const el = e.target as HTMLElement | null
                       if (el?.closest('a,button,input,select,textarea')) return
-                      if (!canMutate) return
+                      if (!canEditCell) return
                       e.preventDefault()
                       e.stopPropagation()
                       startEdit(r.id, c.id, value, e.currentTarget)
                     }}
-                    role={canMutate ? 'button' : undefined}
+                    {...editableCellProps({ editable: canEditCell, first: c.id === visibleColumnMeta[0]?.col.id, onEdit: cell => startEdit(r.id, c.id, value, cell) })}
                   >
                     {c.format === 'code-list' && value ? (
                       <InlineCodeList value={value} className={[dataViewTableValueClass, fieldLineClassName].join(' ')} />
@@ -491,9 +496,9 @@ export const TableView = React.memo(function TableView(props: TableViewProps) {
                         <input
                           type="checkbox"
                           checked={isTruthy(value)}
-                          disabled={!canMutate}
+                          disabled={!canEditCell}
                           onChange={e => {
-                            if (!canMutate) return
+                            if (!canEditCell) return
                             onUpdateCell({ rowId: r.id, columnId: c.id, nextValue: e.target.checked ? 'true' : '' })
                           }}
                         />

@@ -5,6 +5,7 @@ export {
   calendarDateLabel,
   calendarMonthDays,
   defaultCalendarConfig,
+  moveCalendarRecord,
   projectCalendarView,
   shiftCalendarMonth,
   visibleCalendarDays,

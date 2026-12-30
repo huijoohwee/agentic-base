@@ -10,6 +10,7 @@ import type { TableHostAdapter } from './TableHostContext'
 import type { ViewRow } from '../kanban/KanbanHostContext'
 import { VIEW_COLUMN_TYPE_OPTIONS } from './ViewColumnType'
 import { BaseColumnHeaderMenu, BaseColumnTypeMenu } from './BaseColumnHeaderMenu'
+import { returnFocusToCell } from './cellFocus'
 import { readNestedRowDepth } from './rowSelection'
 import { readBaseDataViewCellPaddingClassName, readBaseDataViewHeaderPaddingClassName } from './dataViewDensity'
 
@@ -281,9 +282,14 @@ function BaseInlineTextCellEditor(props: AnyProps) {
     settled.current = true
     if (commit) props.onCommit(value); else props.onCancel()
   }
+  const singleLine = props.columnType === 'date' || props.columnType === 'number'
+  if (singleLine) return <input autoFocus type={props.columnType} step="any" aria-label={props.ariaLabel} value={value} onChange={event => setValue(event.target.value)} onKeyDown={event => {
+    if (event.key !== 'Escape' && event.key !== 'Enter') return
+    event.preventDefault(); returnFocusToCell(event.currentTarget); finish(event.key === 'Enter')
+  }} onBlur={() => finish(true)} style={{ width: '100%', minHeight: 32, font: 'inherit' }} />
   return <textarea autoFocus aria-label={props.ariaLabel} value={value} onChange={event => setValue(event.target.value)} onKeyDown={event => {
-    if (event.key === 'Escape') { event.preventDefault(); finish(false) }
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); finish(true) }
+    if (event.key !== 'Escape' && !(event.key === 'Enter' && (event.metaKey || event.ctrlKey))) return
+    event.preventDefault(); returnFocusToCell(event.currentTarget); finish(event.key === 'Enter')
   }} onBlur={() => finish(true)} style={{ width: '100%', minHeight: 32, resize: 'vertical', font: 'inherit' }} />
 }
 
@@ -311,15 +317,46 @@ function BaseColumnResizeHandle(props: AnyProps) {
 
 function BaseCellSelectPopover(props: AnyProps) {
   const meta = props.editingMeta
-  if (!meta || !props.canMutate || meta.uiType === 'checkbox') return null
+  const surface = React.useRef<HTMLElement>(null)
+  const anchor: HTMLElement | undefined = meta?.anchorEl
+  const latest = React.useRef(props)
+  latest.current = props
+  React.useEffect(() => {
+    const popover = surface.current
+    if (!anchor || !popover) return
+    const start = popover.querySelector<HTMLElement>('[aria-pressed="true"]') ?? popover.querySelector<HTMLElement>('button, input')
+    start?.focus({ preventScroll: true })
+    // The popover is placed once, so it closes instead of drifting away when the cell scrolls.
+    const close = (event: Event) => { if (!event.composedPath().includes(popover)) latest.current.setEditingNull() }
+    const page = anchor.ownerDocument.defaultView
+    const root = anchor.getRootNode()
+    page?.addEventListener('scroll', close, true)
+    root.addEventListener('scroll', close, true)
+    return () => { page?.removeEventListener('scroll', close, true); root.removeEventListener('scroll', close, true) }
+  }, [anchor])
+  // Text, numbers and dates are edited in the cell itself.
+  if (!meta || !props.canMutate || meta.uiType === 'checkbox' || meta.baseKind === 'text') return null
   const isMulti = meta.baseKind === 'multi-select'
   const options: string[] = isMulti ? props.editingMultiSelectOptions : props.editingSelectOptions
   const bounds = meta.anchorEl.getBoundingClientRect()
   const apply = (value = props.draft) => {
     props.onUpdateCell({ rowId: meta.rowId, columnId: meta.colId, nextValue: String(value ?? '') })
+    if (surface.current?.contains((surface.current.getRootNode() as Document | ShadowRoot).activeElement)) returnFocusToCell(meta.anchorEl)
     props.setEditingNull()
   }
-  return <section role="dialog" aria-label={`Choose ${meta.column.name}`} style={{ position: 'fixed', zIndex: 50, top: bounds.bottom + 4, left: bounds.left, minWidth: Math.max(180, bounds.width), padding: 8, border: '1px solid var(--agentic-base-border)', borderRadius: 6, background: 'var(--agentic-base-surface)', boxShadow: 'var(--agentic-base-shadow-overlay)' }}>
+  const onKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault(); event.stopPropagation(); returnFocusToCell(meta.anchorEl); props.setEditingNull()
+      return
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const choices = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[aria-pressed]'))
+    const index = choices.indexOf(event.target as HTMLButtonElement)
+    if (index < 0) return
+    event.preventDefault()
+    choices[(index + (event.key === 'ArrowDown' ? 1 : choices.length - 1)) % choices.length]?.focus()
+  }
+  return <section ref={surface} onKeyDown={onKeyDown} role="dialog" aria-label={`Choose ${meta.column.name}`} style={{ position: 'fixed', zIndex: 50, top: bounds.bottom + 4, left: bounds.left, minWidth: Math.max(180, bounds.width), padding: 8, border: '1px solid var(--agentic-base-border)', borderRadius: 6, background: 'var(--agentic-base-surface)', boxShadow: 'var(--agentic-base-shadow-overlay)' }}>
     {options.length ? <section aria-label="Available values" style={{ display: 'grid', gap: 4, maxHeight: 240, overflowY: 'auto' }}>
       {options.map(value => {
         const selected = isMulti ? props.draft.split(/[\n,]/u).map((item: string) => item.trim()).includes(value) : props.draft === value

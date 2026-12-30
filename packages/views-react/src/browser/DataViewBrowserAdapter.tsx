@@ -3,11 +3,15 @@ import { mountBrowserView } from './mountBrowserView'
 import { TableHostProvider } from '../table/TableHostContext'
 import { KanbanHostProvider, KanbanView } from '../kanban/KanbanView'
 import { browserKanbanHost } from './BrowserKanbanHost'
+import { CalendarView } from '../calendar/CalendarView'
+import { parseCalendarDate, isValidCalendarTimeZone } from '../calendar/dates'
+import type { CalendarConfig } from '../calendar/calendarProjection'
 import { TableView } from '../table/TableView'
 import { MultiDimTableView } from '../table/MultiDimTableView'
 import { createBaseTableHost } from '../table/BaseTableHost'
 import { readBaseDataViewCellPaddingClassName, readBaseDataViewHeaderPaddingClassName } from '../table/dataViewDensity'
 import type { ViewColumnKind, ViewModel } from '../kanban/KanbanHostContext'
+import type { ViewColumnType } from '../table/ViewColumnType'
 
 export const DATA_VIEW_BROWSER_LIMITS = Object.freeze({
   columns: 64,
@@ -16,11 +20,17 @@ export const DATA_VIEW_BROWSER_LIMITS = Object.freeze({
   idChars: 128,
   labelChars: 256,
   payloadBytes: 196608,
+  options: 64,
 })
 
+/** Column kinds a cell editor needs to know about. Values are still literal text. */
+const typedKinds = ['number', 'date', 'checkbox'] as const
+const columnKinds: readonly string[] = ['text', 'select', 'multi-select', ...typedKinds]
+const layouts: readonly string[] = ['table', 'multiDimensional', 'kanban', 'calendar']
+
 export type DataViewBrowserState = {
-  columns: readonly { id: string; name: string; kind?: ViewColumnKind | 'number'; format?: 'code-list' }[]
-  rows: readonly { id: string; cells: readonly string[]; depth?: number }[]
+  columns: readonly { id: string; name: string; kind?: ViewColumnKind | typeof typedKinds[number]; format?: 'code-list'; options?: readonly string[] }[]
+  rows: readonly { id: string; cells: readonly string[]; depth?: number; readOnly?: boolean }[]
   wrapText?: boolean
   selectedRowId?: string | null
   revealSelection?: boolean
@@ -30,8 +40,15 @@ export type DataViewBrowserState = {
   onDeselectRow?: (rowId: string) => void
   onSelectionChange?: (selectedRowIds: string[]) => void
   onOrientationChange?: (orientation: 'rows' | 'columns') => void
-  layout?: 'table' | 'multiDimensional' | 'kanban'
+  layout?: 'table' | 'multiDimensional' | 'kanban' | 'calendar'
   groupByColumnId?: string
+  calendar?: { startColumnId: string; endColumnId?: string | null; month: string; timeZone?: string }
+  /** Receives the next calendar settings when the reader changes the month. */
+  onCalendarChange?: (calendar: CalendarConfig) => void
+  /** Turns on editing. The host checks and saves the values, then calls `update`; the view never keeps its own copy. */
+  onEditCells?: (edit: { rowId: string; values: Record<string, string> }) => void
+  /** Offers new records. The values hold what the reader already chose, such as a board lane or a day. */
+  onCreateRow?: (values: Record<string, string>) => void
   orientation?: 'rows' | 'columns'
   ariaLabel?: string
 }
@@ -61,10 +78,15 @@ function snapshot(input: DataViewBrowserState): DataViewBrowserState {
     if (fieldIds.has(id)) throw new TypeError('Duplicate data view column ID.')
     fieldIds.add(id)
     const kind = column?.kind ?? 'text'
-    if (kind !== 'text' && kind !== 'select' && kind !== 'multi-select' && kind !== 'number') throw new TypeError('Invalid data view column kind.')
+    if (!columnKinds.includes(kind)) throw new TypeError('Invalid data view column kind.')
     const format = column.format
     if (format !== undefined && (format !== 'code-list' || kind !== 'text')) throw new TypeError('Invalid data view text format.')
-    return { id, name: bounded(string(column?.name, limits.labelChars, 'column name', true)), kind, format }
+    const options = column.options
+    if (options !== undefined && (!Array.isArray(options) || options.length > limits.options || (kind !== 'select' && kind !== 'multi-select'))) {
+      throw new TypeError('Invalid data view column options.')
+    }
+    return { id, name: bounded(string(column?.name, limits.labelChars, 'column name', true)), kind, format,
+      ...(options ? { options: options.map(option => bounded(string(option, limits.labelChars, 'column option', true))) } : {}) }
   })
   const rows = (input.rows as DataViewBrowserState['rows']).map(row => {
     const id = bounded(string(row?.id, limits.idChars, 'row ID', true))
@@ -73,7 +95,8 @@ function snapshot(input: DataViewBrowserState): DataViewBrowserState {
     if (!Array.isArray(row?.cells) || row.cells.length !== columns.length) throw new TypeError('Data view cells must match columns.')
     const depth = row.depth
     if (depth !== undefined && (!Number.isInteger(depth) || depth < 1 || depth > 8)) throw new RangeError('Invalid data view row depth.')
-    return { id, cells: row.cells.map(cell => bounded(string(cell, limits.cellChars, 'cell'))), ...(depth === undefined ? {} : { depth }) }
+    if (row.readOnly !== undefined && typeof row.readOnly !== 'boolean') throw new TypeError('Invalid data view row setting.')
+    return { id, cells: row.cells.map(cell => bounded(string(cell, limits.cellChars, 'cell'))), ...(depth === undefined ? {} : { depth }), ...(row.readOnly ? { readOnly: true } : {}) }
   })
   const rowDepths = rows.flatMap(row => row.depth === undefined ? [] : [row.depth])
   if (rowDepths.length && rowDepths[0] !== 1) throw new RangeError('The first hierarchical data view row must start at depth 1.')
@@ -84,9 +107,20 @@ function snapshot(input: DataViewBrowserState): DataViewBrowserState {
   const orientation = input.orientation ?? 'rows'
   if (orientation !== 'rows' && orientation !== 'columns') throw new TypeError('Invalid data view orientation.')
   const layout = input.layout ?? 'table'
-  if (layout !== 'table' && layout !== 'multiDimensional' && layout !== 'kanban') throw new TypeError('Invalid data view layout.')
+  if (!layouts.includes(layout)) throw new TypeError('Invalid data view layout.')
   const groupByColumnId = input.groupByColumnId
   if (layout === 'kanban' ? !fieldIds.has(groupByColumnId ?? '') : groupByColumnId !== undefined) throw new TypeError('Kanban requires a declared grouping column.')
+  const calendar = input.calendar && {
+    startColumnId: input.calendar.startColumnId, endColumnId: input.calendar.endColumnId ?? null,
+    month: input.calendar.month, timeZone: input.calendar.timeZone ?? 'UTC',
+  }
+  if (Boolean(calendar) !== (layout === 'calendar')) throw new TypeError('Calendar settings and the calendar layout must be provided together.')
+  if (calendar && (!fieldIds.has(calendar.startColumnId) || (calendar.endColumnId !== null && !fieldIds.has(calendar.endColumnId))
+    || calendar.startColumnId === calendar.endColumnId || typeof calendar.month !== 'string' || !parseCalendarDate(`${calendar.month}-01`)
+    || !isValidCalendarTimeZone(calendar.timeZone))) throw new TypeError('Invalid calendar settings.')
+  if (calendar && typeof input.onCalendarChange !== 'function') throw new TypeError('A calendar requires a month callback.')
+  if (input.onEditCells !== undefined && typeof input.onEditCells !== 'function') throw new TypeError('Invalid data view edit callback.')
+  if (input.onCreateRow !== undefined && (typeof input.onCreateRow !== 'function' || !input.onEditCells)) throw new TypeError('Creating rows requires an edit callback.')
   if (input.onOrientationChange !== undefined && typeof input.onOrientationChange !== 'function') throw new TypeError('Invalid data view orientation callback.')
   if (input.onOrientationChange !== undefined && layout !== 'multiDimensional') throw new TypeError('Orientation changes require the multi-dimensional layout.')
   const ariaLabel = string(input.ariaLabel ?? 'Table view', limits.labelChars, 'label', true)
@@ -112,9 +146,10 @@ function snapshot(input: DataViewBrowserState): DataViewBrowserState {
   if (typeof revealSelection !== 'boolean' || (revealSelection && (layout !== 'table' || !selectedRowId || selectedRowIds || !input.onActivateRow))) {
     throw new TypeError('Revealing a record requires one selected, activatable table row.')
   }
-  const state = { columns, rows, wrapText: input.wrapText, layout, groupByColumnId, orientation, ariaLabel, selectedRowId, selectedRowIds, revealSelection }
+  const state = { columns, rows, wrapText: input.wrapText, layout, groupByColumnId, ...(calendar ? { calendar } : {}), orientation, ariaLabel, selectedRowId, selectedRowIds, revealSelection }
   if (new TextEncoder().encode(JSON.stringify(state)).byteLength > limits.payloadBytes) throw new RangeError('Data view payload limit exceeded.')
-  return { ...state, onEditField: input.onEditField, onActivateRow: input.onActivateRow, onDeselectRow: input.onDeselectRow, onSelectionChange: input.onSelectionChange, onOrientationChange: input.onOrientationChange }
+  return { ...state, onEditField: input.onEditField, onActivateRow: input.onActivateRow, onDeselectRow: input.onDeselectRow, onSelectionChange: input.onSelectionChange, onOrientationChange: input.onOrientationChange,
+    onCalendarChange: input.onCalendarChange, onEditCells: input.onEditCells, onCreateRow: input.onCreateRow }
 }
 
 const browserTableHost = createBaseTableHost({
@@ -146,7 +181,9 @@ function BrowserDataView({ state, target }: { state: DataViewBrowserState; targe
     row?.scrollIntoView?.({ block: 'center' })
   }, [state, target])
   const hasHierarchy = state.rows.some(row => row.depth !== undefined)
-  const columns: ViewModel['columns'] = state.columns.map(column => ({ id: column.id, name: column.name, format: column.format, kind: column.kind === 'number' ? 'text' : column.kind ?? 'text' }))
+  const typed = state.columns.filter(column => (typedKinds as readonly unknown[]).includes(column.kind))
+  const columns: ViewModel['columns'] = state.columns.map(column => ({ id: column.id, name: column.name, format: column.format,
+    kind: typed.includes(column) ? 'text' : column.kind as ViewColumnKind ?? 'text', ...(column.options ? { options: [...column.options] } : {}) }))
   if (hasHierarchy) columns.push({ id: '__agentic_base_level', name: 'Level', kind: 'text' })
   const view: ViewModel = {
     columns,
@@ -157,15 +194,31 @@ function BrowserDataView({ state, target }: { state: DataViewBrowserState; targe
     titleColumnId: columns[0]!.id,
     groupByColumnId: state.groupByColumnId ?? null,
   }
+  const { calendar, onEditCells, onCreateRow } = state
+  // The pivoted table shows records as columns, where the shared cell editors do not apply.
+  const canMutate = Boolean(onEditCells) && !(state.layout === 'multiDimensional' && state.orientation === 'columns')
+  const columnTypesById = Object.fromEntries(typed.map(column => [column.id, column.kind as ViewColumnType]))
+  const readOnlyRowIds = new Set(state.rows.filter(row => row.readOnly).map(row => row.id))
+  // Every layout saves through here, so an unchanged value or a read-only row never reaches the host.
+  const editCells = ({ rowId, values }: { rowId: string; values: Record<string, string> }) => {
+    if (!onEditCells) throw new Error('This data view is read-only.')
+    const row = view.rows.find(item => item.id === rowId)
+    if (!row || readOnlyRowIds.has(rowId)) return
+    if (Object.entries(values).some(([id, value]) => row.cells[columns.findIndex(column => column.id === id)] !== value)) onEditCells({ rowId, values })
+  }
+  const onUpdateCell = ({ rowId, columnId, nextValue }: { rowId: string; columnId: string; nextValue: string }) => editCells({ rowId, values: { [columnId]: nextValue } })
+  const onNewRecord = onCreateRow ? (seed: Partial<Record<string, string>> = {}) => onCreateRow({ ...seed } as Record<string, string>) : undefined
   const tableProps = {
     view,
-    columnTypesById: Object.fromEntries(state.columns.filter(column => column.kind === 'number').map(column => [column.id, 'number' as const])),
+    columnTypesById,
+    isRowReadOnly: (rowId: string) => readOnlyRowIds.has(rowId),
     visibleColumnIds: state.columns.map(column => column.id),
     onEditField: state.onEditField,
-    canMutate: false,
+    canMutate,
     canConfigure: false,
     ariaLabel: state.ariaLabel,
-    onUpdateCell: () => { throw new Error('The offline browser table is read-only.') },
+    onUpdateCell,
+    onNewRecord: canMutate && onNewRecord ? () => onNewRecord() : undefined,
     selectedRowId: state.selectedRowId,
     selectedRowIds: state.selectedRowIds,
     onActivateRow: state.onActivateRow,
@@ -178,11 +231,18 @@ function BrowserDataView({ state, target }: { state: DataViewBrowserState; targe
     fieldLineMode: state.wrapText ? 'flex' as const : 'single' as const,
   }
   if (state.layout === 'kanban') {
-    return <div className="agentic-base-data-view base-browser-kanban" role="region" aria-label={state.ariaLabel}>
+    return <div className={`agentic-base-data-view base-browser-kanban${canMutate ? ' base-browser-kanban-editable' : ''}`} role="region" aria-label={state.ariaLabel}>
       <KanbanHostProvider value={browserKanbanHost}>
-        <KanbanView view={view} canMutate={false} onActivateRow={state.onActivateRow}
-          onUpdateCell={tableProps.onUpdateCell} onNewRecord={tableProps.onUpdateCell} />
+        <KanbanView view={view} canMutate={canMutate} onActivateRow={state.onActivateRow}
+          onUpdateCell={onUpdateCell} onNewRecord={onNewRecord} />
       </KanbanHostProvider>
+    </div>
+  }
+  if (calendar) {
+    return <div className="agentic-base-data-view base-browser-calendar" role="region" aria-label={state.ariaLabel}>
+      <CalendarView view={view} config={calendar as CalendarConfig} columnTypesById={columnTypesById} canMutate={canMutate}
+        onChangeConfig={next => state.onCalendarChange?.(next)} onNewRecord={onNewRecord} onActivateRow={state.onActivateRow}
+        onMoveRecord={editCells} actionClassName="base-calendar-action" inputClassName="base-calendar-input" />
     </div>
   }
   return <TableHostProvider value={browserTableHost}>
@@ -192,7 +252,11 @@ function BrowserDataView({ state, target }: { state: DataViewBrowserState; targe
   </TableHostProvider>
 }
 
-/** Mount one bounded, offline table surface into a consumer-owned element. Cells are always text. */
+/** A calendar keeps its open day while records change. The other layouts start again when their rows change. */
+const mountKey = (state: DataViewBrowserState) => state.layout === 'calendar' ? 'calendar'
+  : `${state.layout ?? 'table'}:${state.orientation ?? 'rows'}:${state.rows.map(row => row.id).join('\u0000')}`
+
+/** Mount one bounded, offline record surface into a consumer-owned element. Cells are always text. */
 export function mountDataView(target: HTMLElement, initial: DataViewBrowserState): DataViewBrowserHandle {
-  return mountBrowserView(target, initial, snapshot, next => <BrowserDataView key={`${next.layout ?? 'table'}:${next.orientation ?? 'rows'}:${next.rows.map(row => row.id).join('\u0000')}`} state={next} target={target} />)
+  return mountBrowserView(target, initial, snapshot, next => <BrowserDataView key={mountKey(next)} state={next} target={target} />)
 }

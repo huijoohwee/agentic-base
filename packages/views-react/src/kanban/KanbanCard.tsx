@@ -308,6 +308,7 @@ export const KanbanCard = React.memo(function KanbanCard(props: KanbanCardProps)
                   role="menu"
                   aria-label={host.copy.cardActionsLabel}
                 >
+                  {props.onActivateRow ? (
                   <li className="list-none">
                     <button
                       ref={firstMenuItemRef}
@@ -324,8 +325,10 @@ export const KanbanCard = React.memo(function KanbanCard(props: KanbanCardProps)
                       <span className={host.classes.textTruncate}>{host.copy.expandCardLabel}</span>
                     </button>
                   </li>
+                  ) : null}
                   <li className="list-none">
                     <button
+                      ref={props.onActivateRow ? undefined : firstMenuItemRef}
                       type="button"
                       className={[host.classes.menuRow, 'gap-3 px-2 py-1.5 rounded text-sm', host.theme.button.hoverBg].join(' ')}
                       role="menuitem"

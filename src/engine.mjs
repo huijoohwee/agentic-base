@@ -1,9 +1,11 @@
 import { BaseOperationError, assert, cloneJson, jsonBytes } from './errors.mjs';
+import { applyRecordChanges, undoRecordChanges, validateRecordChanges } from './record-changes.mjs';
 import { assertLinkSchemas, assertLinkTargets, fieldValue } from './record-fields.mjs';
-import { selectRecords } from './query.mjs';
+import { matchRecords, pageRecords, selectRecords } from './query.mjs';
 import { projectView } from './projectors.mjs';
+import { assertSavedViews, resolveView, validateSavedView } from './saved-views.mjs';
 import {
-  CONTRACT_VERSION, DEFAULT_LIMITS, lowerLimits, plainObject, validateFields,
+  allowedKeys, CONTRACT_VERSION, DEFAULT_LIMITS, lowerLimits, plainObject, validateFields,
   validateId, validateName, validateRequest, validateValues,
 } from './schema.mjs';
 
@@ -19,11 +21,6 @@ function defaultIdFactory(kind) {
 function expectedRevision(value, label = 'expectedRevision') {
   assert(Number.isSafeInteger(value) && value >= 1, 'INVALID_REVISION', `${label} must be a positive integer`);
   return value;
-}
-
-function allowedKeys(payload, allowed, required = []) {
-  assert(Object.keys(payload).every(key => allowed.includes(key)), 'INVALID_REQUEST', 'Payload contains an unsupported property');
-  for (const key of required) assert(Object.hasOwn(payload, key), 'INVALID_REQUEST', `Missing payload property: ${key}`);
 }
 
 function baseRevision(snapshot, expected) {
@@ -52,10 +49,6 @@ function recordFor(snapshot, tableId, recordId) {
 function readResult(data, limits) {
   assert(jsonBytes(data) <= limits.maxOperationBytes, 'LIMIT_EXCEEDED', 'Result exceeds the operation byte limit');
   return { ok: true, contractVersion: CONTRACT_VERSION, data: cloneJson(data) };
-}
-
-function createRecord(id, baseId, tableId, values, revision, timestamp) {
-  return { id, baseId, tableId, revision, values, createdAt: timestamp, updatedAt: timestamp };
 }
 
 export function createBaseEngine({ adapter, authorize, idFactory = defaultIdFactory, now = nowIso, limits = {} } = {}) {
@@ -104,6 +97,37 @@ export function createBaseEngine({ adapter, authorize, idFactory = defaultIdFact
       }
     }
     assertLinkTargets(table, record, records);
+  }
+
+  /** Save one table change as the next base revision. */
+  function writeTable(snapshot, expected, prior, patch) {
+    const timestamp = now();
+    const table = { ...prior, ...patch, revision: prior.revision + 1, updatedAt: timestamp };
+    const next = { ...snapshot, base: nextBase(snapshot, timestamp), tables: snapshot.tables.map(item => item.id === table.id ? table : item) };
+    const changes = EMPTY_CHANGES();
+    changes.putTables.push(table);
+    return write(snapshot.base.id, expected, next, changes, { table });
+  }
+
+  /** Save one or more record changes as the next base revision. `receipt` picks what the caller gets back. */
+  async function writeRecords(request, snapshot, recordChanges, receipt) {
+    const { payload } = request;
+    baseRevision(snapshot, payload.expectedRevision);
+    const table = tableFor(snapshot, payload.tableId);
+    const timestamp = now();
+    const { records, touched } = applyRecordChanges({ snapshot, table, changes: recordChanges, limits: bounded, timestamp,
+      createId: () => idFactory('record') });
+    const changes = EMPTY_CHANGES();
+    for (const { prior, record } of touched) {
+      if (record) {
+        await checkLinkedRecord(request, table, record, records);
+        changes.putRecords.push(record);
+      } else changes.deleteRecordIds.push(prior.id);
+    }
+    const bytes = jsonBytes(records);
+    assert(bytes <= bounded.maxSerializedBytesPerBase, 'LIMIT_EXCEEDED', 'The base data-size limit was reached');
+    const next = { ...snapshot, base: nextBase(snapshot, timestamp, records.length, bytes), records };
+    return write(snapshot.base.id, payload.expectedRevision, next, changes, receipt(touched));
   }
 
   async function executeRaw(request) {
@@ -168,6 +192,7 @@ export function createBaseEngine({ adapter, authorize, idFactory = defaultIdFact
           'CONFLICT', 'Clear existing links before changing the target table');
         validateValues(table.fields, record.values);
       }
+      assertSavedViews(table, bounded);
       const changes = EMPTY_CHANGES();
       changes.putTables.push(table);
       return write(snapshot.base.id, payload.expectedRevision, { ...snapshot, base: nextBase(snapshot, timestamp), tables }, changes, { table });
@@ -178,11 +203,29 @@ export function createBaseEngine({ adapter, authorize, idFactory = defaultIdFact
       const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId);
       baseRevision(snapshot, payload.expectedRevision);
       const prior = tableFor(snapshot, payload.tableId);
-      const table = { ...prior, name: validateName(payload.name, 'table name'), revision: prior.revision + 1, updatedAt: now() };
-      const next = { ...snapshot, base: nextBase(snapshot, now()), tables: snapshot.tables.map(item => item.id === table.id ? table : item) };
-      const changes = EMPTY_CHANGES();
-      changes.putTables.push(table);
-      return write(snapshot.base.id, payload.expectedRevision, next, changes, { table });
+      return writeTable(snapshot, payload.expectedRevision, prior, { name: validateName(payload.name, 'table name') });
+    }
+
+    if (operation === 'view.set') {
+      allowedKeys(payload, ['baseId', 'tableId', 'expectedRevision', 'savedView'], ['baseId', 'tableId', 'expectedRevision', 'savedView']);
+      const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId);
+      baseRevision(snapshot, payload.expectedRevision);
+      const prior = tableFor(snapshot, payload.tableId), stored = prior.views ?? [];
+      const saved = validateSavedView(payload.savedView, prior, bounded, () => idFactory('view'));
+      const views = stored.some(item => item.id === saved.id)
+        ? stored.map(item => item.id === saved.id ? saved : item) : [...stored, saved];
+      assert(views.length <= bounded.maxViewsPerTable, 'LIMIT_EXCEEDED', 'The saved view limit was reached');
+      return writeTable(snapshot, payload.expectedRevision, prior, { views });
+    }
+
+    if (operation === 'view.delete') {
+      allowedKeys(payload, ['baseId', 'tableId', 'expectedRevision', 'viewId'], ['baseId', 'tableId', 'expectedRevision', 'viewId']);
+      const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId);
+      baseRevision(snapshot, payload.expectedRevision);
+      const prior = tableFor(snapshot, payload.tableId), stored = prior.views ?? [];
+      const viewId = validateId(payload.viewId, 'view ID');
+      assert(stored.some(item => item.id === viewId), 'NOT_FOUND', 'The saved view does not exist');
+      return writeTable(snapshot, payload.expectedRevision, prior, { views: stored.filter(item => item.id !== viewId) });
     }
 
     if (operation === 'record.get') {
@@ -203,76 +246,53 @@ export function createBaseEngine({ adapter, authorize, idFactory = defaultIdFact
     if (operation === 'record.create') {
       allowedKeys(payload, ['baseId', 'tableId', 'expectedRevision', 'id', 'values'], ['baseId', 'tableId', 'expectedRevision', 'values']);
       const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId);
-      baseRevision(snapshot, payload.expectedRevision);
-      const table = tableFor(snapshot, payload.tableId);
-      assert(snapshot.records.length < bounded.maxRecordsPerBase, 'LIMIT_EXCEEDED', 'The base record limit was reached');
-      const recordId = validateId(payload.id ?? idFactory('record'), 'record ID');
-      assert(!snapshot.records.some(record => record.id === recordId), 'CONFLICT', 'The record ID already exists');
-      const values = validateValues(table.fields, payload.values);
-      const timestamp = now();
-      const record = createRecord(recordId, snapshot.base.id, table.id, values, 1, timestamp);
-      const records = [...snapshot.records, record];
-      await checkLinkedRecord(request, table, record, records);
-      const bytes = jsonBytes(records);
-      assert(bytes <= bounded.maxSerializedBytesPerBase, 'LIMIT_EXCEEDED', 'The base data-size limit was reached');
-      const next = { ...snapshot, base: nextBase(snapshot, timestamp, records.length, bytes), records };
-      const changes = EMPTY_CHANGES();
-      changes.putRecords.push(record);
-      return write(snapshot.base.id, payload.expectedRevision, next, changes, { record });
+      return writeRecords(request, snapshot, [{ operation: 'create', id: payload.id, values: payload.values }],
+        ([{ record }]) => ({ record }));
     }
 
     if (operation === 'record.update') {
       allowedKeys(payload, ['baseId', 'tableId', 'recordId', 'expectedRevision', 'expectedRecordRevision', 'values'],
         ['baseId', 'tableId', 'recordId', 'expectedRevision', 'expectedRecordRevision', 'values']);
-      const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId, payload.recordId);
-      baseRevision(snapshot, payload.expectedRevision);
-      const table = tableFor(snapshot, payload.tableId);
-      const prior = recordFor(snapshot, table.id, payload.recordId);
-      expectedRevision(payload.expectedRecordRevision, 'expectedRecordRevision');
-      assert(prior.revision === payload.expectedRecordRevision, 'CONFLICT', 'The record revision changed; reload before writing', {
-        expectedRevision: payload.expectedRecordRevision, actualRevision: prior.revision,
-      });
-      const timestamp = now();
-      const record = { ...prior, values: validateValues(table.fields, payload.values), revision: prior.revision + 1, updatedAt: timestamp };
-      const records = snapshot.records.map(item => item.id === record.id ? record : item);
-      await checkLinkedRecord(request, table, record, records);
-      const bytes = jsonBytes(records);
-      assert(bytes <= bounded.maxSerializedBytesPerBase, 'LIMIT_EXCEEDED', 'The base data-size limit was reached');
-      const next = { ...snapshot, base: nextBase(snapshot, timestamp, records.length, bytes), records };
-      const changes = EMPTY_CHANGES();
-      changes.putRecords.push(record);
-      return write(snapshot.base.id, payload.expectedRevision, next, changes, { record });
+      const { recordId, expectedRecordRevision, values } = payload;
+      const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId, recordId);
+      return writeRecords(request, snapshot, [{ operation: 'update', recordId, expectedRecordRevision, values }],
+        ([{ record }]) => ({ record }));
     }
 
     if (operation === 'record.delete') {
       allowedKeys(payload, ['baseId', 'tableId', 'recordId', 'expectedRevision', 'expectedRecordRevision'],
         ['baseId', 'tableId', 'recordId', 'expectedRevision', 'expectedRecordRevision']);
-      const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId, payload.recordId);
-      baseRevision(snapshot, payload.expectedRevision);
-      const prior = recordFor(snapshot, payload.tableId, payload.recordId);
-      expectedRevision(payload.expectedRecordRevision, 'expectedRecordRevision');
-      assert(prior.revision === payload.expectedRecordRevision, 'CONFLICT', 'The record revision changed; reload before deleting');
-      const records = snapshot.records.filter(item => item.id !== prior.id);
-      for (const table of snapshot.tables) {
-        const fields = table.fields.filter(field => field.link?.targetTableId === prior.tableId);
-        assert(!records.some(record => record.tableId === table.id && fields.some(field => fieldValue(record, field.id)?.includes(prior.id))),
-          'CONFLICT', 'Remove incoming record links before deleting this record');
+      const { recordId, expectedRecordRevision } = payload;
+      const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId, recordId);
+      return writeRecords(request, snapshot, [{ operation: 'delete', recordId, expectedRecordRevision }],
+        ([{ prior }]) => ({ deletedRecordId: prior.id }));
+    }
+
+    if (operation === 'record.batch') {
+      allowedKeys(payload, ['baseId', 'tableId', 'expectedRevision', 'changes'], ['baseId', 'tableId', 'expectedRevision', 'changes']);
+      validateId(payload.baseId, 'base ID');
+      validateId(payload.tableId, 'table ID');
+      const recordChanges = validateRecordChanges(payload.changes, bounded);
+      // A batch never widens access: every change needs the same permission it would need on its own.
+      for (const change of recordChanges) {
+        await authorizeRequest(request, `record.${change.operation}`, payload.baseId, payload.tableId, change.recordId ?? null);
       }
-      const bytes = jsonBytes(records);
-      const timestamp = now();
-      const next = { ...snapshot, base: nextBase(snapshot, timestamp, records.length, bytes), records };
-      const changes = EMPTY_CHANGES();
-      changes.deleteRecordIds.push(prior.id);
-      return write(snapshot.base.id, payload.expectedRevision, next, changes, { deletedRecordId: prior.id });
+      const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId);
+      return writeRecords(request, snapshot, recordChanges, touched => ({
+        records: touched.flatMap(({ record }) => record ? [{ id: record.id, revision: record.revision }] : []),
+        deletedRecordIds: touched.flatMap(({ prior, record }) => record ? [] : [prior.id]),
+        undo: undoRecordChanges(touched),
+      }));
     }
 
     if (operation === 'view.project') {
-      allowedKeys(payload, ['baseId', 'tableId', 'view', 'query'], ['baseId', 'tableId', 'view']);
+      allowedKeys(payload, ['baseId', 'tableId', 'viewId', 'view', 'query'], ['baseId', 'tableId', payload.viewId === undefined ? 'view' : 'viewId']);
       const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId);
       const table = tableFor(snapshot, payload.tableId);
-      const selected = selectRecords(snapshot.records, table, payload.query ?? {}, bounded);
-      return readResult({ revision: snapshot.base.revision, total: selected.total,
-        projection: projectView({ table, records: selected.items, view: payload.view }) }, bounded);
+      const { view, query } = resolveView(table, payload);
+      const matched = matchRecords(snapshot.records, table, query, bounded);
+      return readResult({ revision: snapshot.base.revision, total: matched.length,
+        projection: projectView({ table, records: pageRecords(matched, query, bounded).items, matched, ordered: true, view }) }, bounded);
     }
 
     throw new BaseOperationError('UNSUPPORTED_OPERATION', `Unsupported operation: ${String(operation)}`);

@@ -18,8 +18,8 @@
     },
     {
       "path": "packages/views-react/src/browser/BrowserKanbanHost.tsx",
-      "bytes": 2699,
-      "sha256": "f94fbd226de1a9786585919867a132ab1893c8d56f8ba3be95fc28c1a5bf1bc7"
+      "bytes": 2765,
+      "sha256": "dbd8f4092cee86e8074b1d2fbeb507110ef29b615881b01732558e8f4c2381f5"
     },
     {
       "path": "packages/views-react/src/browser/DashboardChartBrowser.tsx",
@@ -28,13 +28,13 @@
     },
     {
       "path": "packages/views-react/src/browser/DataViewBrowserAdapter.tsx",
-      "bytes": 12816,
-      "sha256": "97dca878075a0e0ca4a051f89ee9f522834cc9d43956a5f3ed060981d6cffcc1"
+      "bytes": 18084,
+      "sha256": "02a6b3150e572edea954216f577fbf9796a0f2937b60aed025fdd8a7276b8b61"
     },
     {
       "path": "packages/views-react/src/browser/RecordViewToolbar.tsx",
-      "bytes": 5078,
-      "sha256": "5e7724dec64ce8d9715c21853d157f79a6b68469a96765460cbf7dd603fae36f"
+      "bytes": 7024,
+      "sha256": "d8c7df763e3629a771bdba6215cf61dfe14ef7dced37e0e37a80a58b4ddeb0fb"
     },
     {
       "path": "packages/views-react/src/browser/base-profile.css",
@@ -48,8 +48,8 @@
     },
     {
       "path": "packages/views-react/src/browser/browserDataView.css",
-      "bytes": 19613,
-      "sha256": "4138547caffd2ab5e0e4c6eb9d2aaf1e13f3f0258f4465b990b003b7db8ee44a"
+      "bytes": 23400,
+      "sha256": "5cfae8dd29526de55dbdf2ef44cdcb62ed6270c4cd85c45ba0798d96e7b5a52d"
     },
     {
       "path": "packages/views-react/src/browser/index.ts",
@@ -72,6 +72,26 @@
       "sha256": "a4b026a3aa14800b95989c43a429969504363c2d0d4c8f009bcaaf6de4c31965"
     },
     {
+      "path": "packages/views-react/src/calendar/CalendarView.tsx",
+      "bytes": 18009,
+      "sha256": "13a98dcb116374878be3e69703cb3f7e4019df77979bca4797faf2364c3800c3"
+    },
+    {
+      "path": "packages/views-react/src/calendar/calendar.css",
+      "bytes": 4463,
+      "sha256": "cf96ce8d70b7b24308c10cd199365d97f85c482b799de2c85263fea2a3f938f1"
+    },
+    {
+      "path": "packages/views-react/src/calendar/calendarProjection.ts",
+      "bytes": 5110,
+      "sha256": "fa5b868de03d0ec6544c474e50480bfb3b000d4f55901b5d99230d04340dfece"
+    },
+    {
+      "path": "packages/views-react/src/calendar/dates.ts",
+      "bytes": 1767,
+      "sha256": "6947168b8bb5fba53c55aaa8bdbbe295fe855860cd14c605f9ce6069ff064262"
+    },
+    {
       "path": "packages/views-react/src/controls/icons.json",
       "bytes": 16752,
       "sha256": "3f6f257c079ca0b0d04db00f36001a6eaeeb78ca92c740186bb3c3c3244083ac"
@@ -88,8 +108,8 @@
     },
     {
       "path": "packages/views-react/src/kanban/KanbanCard.tsx",
-      "bytes": 21866,
-      "sha256": "4166effcb87cd47fe0bac7ca72fb4c13056da828c8dc6e38310066900d18c5fb"
+      "bytes": 22016,
+      "sha256": "ed1d17da972bd5ac46e3eee32fafe7c63962e47e99a15b8a587fab3f626e72e2"
     },
     {
       "path": "packages/views-react/src/kanban/KanbanCell.tsx",
@@ -103,8 +123,8 @@
     },
     {
       "path": "packages/views-react/src/kanban/KanbanGroup.tsx",
-      "bytes": 9246,
-      "sha256": "d98bc331105d603b3c2ac2656221151837f40c024609c3f2efae6ed0b360d2a2"
+      "bytes": 9316,
+      "sha256": "cf0121cc9b9339e6c738f98ba32a714b2cf76884f62f8a66e41bfe82164bc4aa"
     },
     {
       "path": "packages/views-react/src/kanban/KanbanHostContext.tsx",
@@ -123,8 +143,8 @@
     },
     {
       "path": "packages/views-react/src/kanban/KanbanView.tsx",
-      "bytes": 12047,
-      "sha256": "4422b7ae6790a46f8b23bc388cc4eacfb9ca2337a0183d334aa26f367c7ea79d"
+      "bytes": 12048,
+      "sha256": "8ba090aafef64123b2c5924dbdd4990fc8a6d4ffa4172220c13ab2a2776e4104"
     },
     {
       "path": "packages/views-react/src/kanban/grouping.ts",
@@ -143,8 +163,8 @@
     },
     {
       "path": "packages/views-react/src/kanban/kanbanMenu.ts",
-      "bytes": 1331,
-      "sha256": "35cfb8baf3f48b423912b4f7a37dacd7f26a1220ceb63e6442e559a8e66e4390"
+      "bytes": 1471,
+      "sha256": "f582190f1f78634d12cb9c53e0597da0117001619592b4e03712a3db914f5a50"
     },
     {
       "path": "packages/views-react/src/kanban/kanbanMoveOutcomes.ts",
@@ -168,8 +188,8 @@
     },
     {
       "path": "packages/views-react/src/table/BaseTableHost.tsx",
-      "bytes": 30318,
-      "sha256": "6c6c32b2e47305912fdf9cb4a479fe160fc58305c8567cd8daad9571f0594cfc"
+      "bytes": 32795,
+      "sha256": "7c90033122b4a22f962c011c228b7d19ff74c51610e034e6cdd3ac51bdadab1e"
     },
     {
       "path": "packages/views-react/src/table/ColumnsTableView.tsx",
@@ -193,8 +213,8 @@
     },
     {
       "path": "packages/views-react/src/table/TableView.tsx",
-      "bytes": 29701,
-      "sha256": "638600189722f707266ac099a330c3a07f55299bdbfc39ec91ce1d421ec0efe4"
+      "bytes": 30118,
+      "sha256": "696bda8f82ca3fd53137d7f23059ba770077e6652a2d80425b54aa44e7c415f7"
     },
     {
       "path": "packages/views-react/src/table/TableViewHeader.tsx",
@@ -205,6 +225,11 @@
       "path": "packages/views-react/src/table/ViewColumnType.ts",
       "bytes": 1543,
       "sha256": "3971e7e50ddf1fc5c3cbcdfe752e04b8421901d4394851f1fbe3cf1334e0e463"
+    },
+    {
+      "path": "packages/views-react/src/table/cellFocus.ts",
+      "bytes": 1636,
+      "sha256": "5fbc8a1b43ca0ecc3081bed24eff18a057fc777c6bf9778dc7d14b8790f9cc80"
     },
     {
       "path": "packages/views-react/src/table/dataViewDensity.ts",
@@ -238,15 +263,15 @@
     },
     {
       "path": "src/schema.mjs",
-      "bytes": 10750,
-      "sha256": "6ce0ee8b971b81d8c3998b7da0ab80db6a791356d396c311423df9736b061c2f"
+      "bytes": 11110,
+      "sha256": "0911b18b8d67863f2d9330b60108d89f07d772951a825f4a1ec131cf901d13bb"
     }
   ],
   "outputs": [
     {
       "path": "browser-data-view.js",
-      "bytes": 409251,
-      "sha256": "b74001df99ea841ecf357bb62a4878b43f4aaaf576d5a1a8fd354c8601fec89e"
+      "bytes": 432425,
+      "sha256": "665349771fd9f32fbe7f5848b2b7603928c457427a4d816caa8560e0dabc7cea"
     },
     {
       "path": "dropdown-menus.js",
@@ -255,8 +280,8 @@
     },
     {
       "path": "browser-data-view.css",
-      "bytes": 81320,
-      "sha256": "ba302262305e170d845d00aaa6f09b49543af8e9fb5dbc389986424dab0033e6"
+      "bytes": 88596,
+      "sha256": "f2b24c9df9f8007dc8e40fa35a63566b60972d365a7fff7ec09bd3296211af46"
     }
   ]
 }
