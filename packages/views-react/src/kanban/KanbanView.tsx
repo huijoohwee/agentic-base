@@ -19,7 +19,7 @@ export type KanbanViewProps = {
     orderedRowIds: readonly string[]
     rowPatch?: { rowId: string; columnId: string; nextValue: string }
   }) => void
-  onNewRecord: (seed?: Partial<Record<string, string>>) => void
+  onNewRecord?: (seed?: Partial<Record<string, string>>) => void
   onActivateRow?: (rowId: string) => void
 }
 

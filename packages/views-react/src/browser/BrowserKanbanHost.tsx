@@ -15,10 +15,10 @@ export const browserKanbanHost: KanbanHostAdapter = {
     text: { primary: 'agentic-base-text-primary', secondary: 'agentic-base-text-secondary', tertiary: 'agentic-base-text-tertiary' },
   },
   classes: {
-    cardMultilineEditor: '', cardTitleEditor: 'base-board-title', compactMenuPanel: '', clickExpandMenuChildren: '',
+    cardMultilineEditor: '', cardTitleEditor: 'base-board-title', compactMenuPanel: 'base-board-menu', clickExpandMenuChildren: '',
     kanbanCardList: 'base-board-cards', kanbanCardHoverShadow: '', kanbanCardRadius: 'base-board-rounded', kanbanCardShadow: '',
-    kanbanDropIndicator: '', kanbanFloatingMenu: '', kanbanFloatingMenuChildren: '', kanbanGroup: 'base-board-lane',
-    kanbanStatusRow: '', menuRow: '', panelActionButton: 'base-board-button', panelBackground: 'agentic-base-surface',
+    kanbanDropIndicator: 'base-board-drop', kanbanFloatingMenu: '', kanbanFloatingMenuChildren: '', kanbanGroup: 'base-board-lane',
+    kanbanStatusRow: 'base-board-status', menuRow: 'base-board-menu-row', panelActionButton: 'base-board-button', panelBackground: 'agentic-base-surface',
     panelIconButton: '', responsiveRow: 'agentic-base-element-row', smallIconAction: '', textTruncate: 'agentic-base-text-truncate',
     toolbarRowScroll: 'agentic-base-toolbar-row-scroll',
   },

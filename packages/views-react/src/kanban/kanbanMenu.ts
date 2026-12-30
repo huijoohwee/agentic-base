@@ -18,7 +18,8 @@ export const useDismissableMenu = (args: {
   React.useEffect(() => {
     if (!args.open) return
     const onPointerDown = (event: MouseEvent) => {
-      const target = event.target as Node | null
+      // Inside a shadow root the document only sees the host element, so read the element that was pressed.
+      const target = (event.composedPath?.()[0] ?? event.target) as Node | null
       if (!target) return
       if (args.rootRef.current?.contains(target)) return
       if (args.triggerRef.current?.contains(target)) return

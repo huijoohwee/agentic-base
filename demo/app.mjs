@@ -1,5 +1,5 @@
-import { createBaseEngine, IndexedDBAdapter, loadRecordWorkspace } from '../src/index.mjs';
-import { mountDataView, mountRecordViewToolbar } from './browser-data-view.js?v=34';
+import { createBaseEngine, createRecordHistory, IndexedDBAdapter, loadRecordWorkspace } from '../src/index.mjs';
+import { mountDataView, mountRecordViewToolbar } from './browser-data-view.js?v=35';
 import { enhanceSelects } from './dropdown-menus.js?v=31';
 for (const controls of document.querySelectorAll('#task-form, .projection-options, #linked-workspace')) {
   enhanceSelects(controls);
@@ -23,7 +23,16 @@ const dom = Object.fromEntries(['setup', 'workspace', 'create-sample', 'reload',
   'table-host', 'month-picker', 'month', 'connection', 'offline-state', 'view-toolbar', 'view-kind']
   .map(id => [id, document.getElementById(id)]));
 const state = { tableId: 'demo_tasks_v1', baseRevision: null, view: 'table', layout: 'table', orientation: 'rows',
-  total: 0, showing: 0, refreshTicket: 0, viewData: null, tableHandle: null, toolbarHandle: null, selectedRowIds: [] };
+  total: 0, showing: 0, refreshTicket: 0, viewData: null, tableHandle: null, toolbarHandle: null, selectedRowIds: [],
+  records: new Map(), savedViews: [], savedViewId: null, sort: 'title', openOnly: false, month: '' };
+const SORTS = { title: ['Title', 'asc'], due: ['Due date', 'asc'], points: ['Points', 'desc'] };
+const OPEN_TASKS = { fieldId: 'status', operator: 'ne', value: 'Done' };
+const LAYOUTS = ['table', 'multiDimensional', 'kanban', 'calendar'];
+const history = createRecordHistory(async changes => {
+  const saved = await execute('record.batch', { baseId: BASE_ID, tableId: state.tableId, expectedRevision: state.baseRevision, changes });
+  state.baseRevision = saved.revision;
+  return saved;
+});
 const projectionLabels = { table: 'Table', matrix: 'Grouped matrix', kanban: 'Kanban', calendar: 'Calendar' };
 
 function message(text, error = false) {
@@ -35,6 +44,36 @@ async function execute(operation, payload = {}) {
   const result = await engine.execute({ contractVersion: 1, actorId: ACTOR_ID, operation, payload });
   if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`);
   return result.data;
+}
+
+/** Run one save, then show what the base now holds. A refused save reloads too, so a retry starts from current data. */
+async function commit(task) {
+  try {
+    await task();
+    await refresh();
+  } catch (error) {
+    await refresh().catch(() => {});
+    message(error.message, true);
+  }
+}
+
+function fieldInput(fieldId, text) {
+  const value = text.trim();
+  if (!value) return null;
+  return FIELDS.find(field => field.id === fieldId)?.type === 'number' ? Number(value) : value;
+}
+const inputValues = cells => Object.fromEntries(Object.entries(cells).map(([id, text]) => [id, fieldInput(id, text)]));
+
+function editCells({ rowId, values }) {
+  const record = state.records.get(rowId);
+  if (!record) return;
+  commit(() => history.apply([{ operation: 'update', recordId: rowId, expectedRecordRevision: record.revision,
+    values: { ...record.values, ...inputValues(values) } }]));
+}
+
+function createTask(cells) {
+  const values = inputValues(cells);
+  commit(() => history.apply([{ operation: 'create', values: { ...values, title: values.title ?? 'Untitled', status: values.status ?? 'Todo' } }]));
 }
 
 function currentMonth() {
@@ -114,7 +153,8 @@ function cellText(value) {
 
 function tableColumns(fields) {
   return fields.map(field => ({ id: field.id, name: field.name,
-    kind: field.type === 'select' || field.type === 'multi-select' ? field.type : 'text' }));
+    kind: ['select', 'number', 'date'].includes(field.type) ? field.type : 'text',
+    ...(field.options ? { options: field.options } : {}) }));
 }
 
 function sharedTableData(projection) {
@@ -143,7 +183,7 @@ function sharedTableData(projection) {
       const cells = Array(columns.length).fill('');
       cells[0] = `Region: ${region}`;
       cells[regionIndex] = region;
-      rows.push({ id: nextGroupId(), cells, depth: 1 });
+      rows.push({ id: nextGroupId(), cells, depth: 1, readOnly: true });
       rows.push(...children.map(record => ({ ...record, depth: 2 })));
     }
     return { columns, rows };
@@ -191,16 +231,64 @@ function renderViewToolbar() {
   const count = state.view === 'table' ? state.showing : state.viewData?.rows.length ?? 0;
   const coverage = state.view === 'table' ? `${count} of ${state.total} records`
     : `${count} ${subject} from ${state.showing} selected records (${state.total} total)`;
+  const editable = state.view === 'table';
   const controls = {
-    label: 'Views', status: coverage, layout: state.layout, actions: [],
+    label: 'Views', status: coverage, layout: state.layout, layouts: editable ? LAYOUTS : LAYOUTS.slice(0, 3),
+    actions: editable ? [
+      { id: 'filter', label: 'Show open tasks only', pressed: state.openOnly, invoke: () => showView({ openOnly: !state.openOnly }) },
+      { id: 'sort', label: `Sorted by ${SORTS[state.sort][0].toLowerCase()}. Change order`, invoke() {
+        const keys = Object.keys(SORTS);
+        showView({ sort: keys[(keys.indexOf(state.sort) + 1) % keys.length] });
+      } },
+      { id: 'undo', label: 'Undo', disabled: !history.canUndo, invoke: () => commit(history.undo) },
+      { id: 'redo', label: 'Redo', disabled: !history.canRedo, invoke: () => commit(history.redo) },
+      { id: 'saveView', label: 'Save this view', disabled: Boolean(state.savedViewId), invoke: saveView },
+      { id: 'deleteView', label: 'Delete saved view', disabled: !state.savedViewId, invoke: deleteView },
+    ] : [],
+    ...(editable ? { views: { items: state.savedViews.map(({ id, name }) => ({ id, label: name })), selected: state.savedViewId,
+      noneLabel: 'Saved views', onSelect: openView } } : {}),
     onLayoutChange(layout) {
       state.layout = layout;
+      state.savedViewId = null;
       renderSharedTable();
       renderViewToolbar();
     },
   };
   if (state.toolbarHandle) state.toolbarHandle.update(controls);
   else state.toolbarHandle = mountRecordViewToolbar(dom['view-toolbar'], controls);
+}
+
+function showView(next) {
+  Object.assign(state, { savedViewId: null, ...next });
+  refresh().catch(error => message(error.message, true));
+}
+
+const viewQuery = () => ({ filter: state.openOnly ? OPEN_TASKS : null, sort: [{ fieldId: state.sort, direction: SORTS[state.sort][1] }] });
+
+function saveView() {
+  const view = state.layout === 'kanban' ? { kind: 'kanban', groupFieldId: 'status' }
+    : state.layout === 'calendar' ? { kind: 'calendar', dateFieldId: 'due' } : { kind: 'table' };
+  const name = [state.layout === 'multiDimensional' ? 'Table' : projectionLabels[state.layout], state.openOnly ? 'open tasks' : 'all tasks',
+    `by ${SORTS[state.sort][0].toLowerCase()}`].join(', ');
+  commit(async () => {
+    const id = state.savedViews.find(item => item.name === name)?.id ?? `view_${crypto.randomUUID()}`;
+    await execute('view.set', { baseId: BASE_ID, tableId: state.tableId, expectedRevision: state.baseRevision,
+      savedView: { id, name, view, query: viewQuery() } });
+    state.savedViewId = id;
+  });
+}
+
+function deleteView() {
+  commit(async () => {
+    await execute('view.delete', { baseId: BASE_ID, tableId: state.tableId, expectedRevision: state.baseRevision, viewId: state.savedViewId });
+    state.savedViewId = null;
+  });
+}
+
+function openView(id) {
+  const saved = state.savedViews.find(item => item.id === id);
+  if (!saved) { showView({}); return; }
+  showView({ savedViewId: id, layout: saved.view.kind, openOnly: Boolean(saved.query.filter), sort: saved.query.sort[0]?.fieldId ?? 'title' });
 }
 
 function renderSharedTable() {
@@ -211,14 +299,27 @@ function renderSharedTable() {
     orientation: state.layout === 'multiDimensional' ? state.orientation : 'rows',
     ariaLabel: `${projectionLabels[state.view]} projection in the shared table view`,
   };
-  if (state.layout === 'kanban') {
+  if (state.layout === 'kanban' || state.layout === 'calendar') {
     // Region headings describe table groups. Only their children represent tasks.
     if (state.view === 'table') {
       view.rows = view.rows.filter(row => row.depth === 2).map(({ id, cells }) => ({ id, cells }));
+      const order = [...state.records.keys()];
+      view.rows.sort((left, right) => order.indexOf(left.id) - order.indexOf(right.id));
     }
-    view.groupByColumnId = state.view === 'table' ? 'status' : view.columns[0].id;
+    if (state.layout === 'kanban') view.groupByColumnId = state.view === 'table' ? 'status' : view.columns[0].id;
   }
-  if (state.view === 'table') view.onEditField = id => openLinks(id);
+  if (state.layout === 'calendar') {
+    view.calendar = { startColumnId: 'due', month: state.month || currentMonth() };
+    view.onCalendarChange = ({ month }) => { state.month = month; renderSharedTable(); };
+  }
+  if (state.view === 'table') {
+    view.onEditField = id => openLinks(id);
+    view.onEditCells = editCells;
+    view.onCreateRow = createTask;
+    if (state.layout === 'kanban' || state.layout === 'calendar') {
+      view.onActivateRow = id => { location.hash = `#records?${new URLSearchParams({ table: state.tableId, row: id })}`; };
+    }
+  }
   const visibleRowIds = new Set(view.rows.map(row => row.id));
   view.selectedRowIds = state.selectedRowIds.filter(id => visibleRowIds.has(id));
   view.onSelectionChange = selectedRowIds => {
@@ -241,8 +342,9 @@ function renderSharedTable() {
 async function refresh() {
   const ticket = ++state.refreshTicket;
   const table = await execute('table.list', { baseId: BASE_ID });
-  if (!table.some(item => item.id === state.tableId)) throw new Error('The local demo table is missing');
-  const query = { limit: 250, sort: [{ fieldId: 'title', direction: 'asc' }] };
+  const tasks = table.find(item => item.id === state.tableId);
+  if (!tasks) throw new Error('The local demo table is missing');
+  const query = { limit: 250, ...(state.view === 'table' ? viewQuery() : { sort: [{ fieldId: 'title', direction: 'asc' }] }) };
   const view = state.view === 'table' ? { kind: 'table' }
     : state.view === 'matrix' ? { kind: 'matrix', rowFieldId: 'region', columnFieldId: 'status' }
       : state.view === 'kanban' ? { kind: 'kanban', groupFieldId: 'status', lanes: ['Todo', 'Doing', 'Done'].map(value => ({ value, label: value })) }
@@ -252,6 +354,8 @@ async function refresh() {
   state.total = result.total;
   state.showing = Math.min(result.total, 250);
   state.selectedRowIds = [];
+  state.savedViews = tasks.views ?? [];
+  if (state.view === 'table') state.records = new Map(result.projection.rows.map(row => [row.id, row]));
   setRevision(result.revision);
   state.viewData = sharedTableData(result.projection);
   renderSharedTable();
@@ -262,24 +366,13 @@ async function refresh() {
 async function addTask(event) {
   event.preventDefault();
   const form = new FormData(dom['task-form']);
-  dom['task-form'].querySelector('button[type="submit"]').disabled = true;
-  try {
-    const base = await execute('base.get', { baseId: BASE_ID });
-    const values = {
-      title: String(form.get('title')).trim(),
-      status: String(form.get('status')),
-      due: String(form.get('due') || '') || null,
-      points: form.get('points') === '' ? null : Number(form.get('points')),
-      region: String(form.get('region') || '') || null,
-    };
-    await execute('record.create', { baseId: BASE_ID, tableId: state.tableId, expectedRevision: base.revision, values });
+  const submit = dom['task-form'].querySelector('button[type="submit"]');
+  submit.disabled = true;
+  await commit(async () => {
+    await history.apply([{ operation: 'create', values: inputValues(Object.fromEntries(form)) }]);
     dom['task-form'].reset();
-    await refresh();
-  } catch (error) {
-    message(error.message, true);
-  } finally {
-    dom['task-form'].querySelector('button[type="submit"]').disabled = false;
-  }
+  });
+  submit.disabled = false;
 }
 
 async function loadExisting() {
@@ -309,6 +402,7 @@ dom.month.addEventListener('change', () => {
 });
 dom['view-kind'].addEventListener('change', () => {
   state.view = dom['view-kind'].value;
+  if (state.view !== 'table' && state.layout === 'calendar') state.layout = 'table';
   dom['month-picker'].hidden = state.view !== 'calendar';
   refresh().catch(error => message(error.message, true));
 });

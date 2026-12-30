@@ -5,6 +5,7 @@ export { IndexedDBAdapter } from './adapters/indexeddb.mjs';
 export { CONTRACT_VERSION, DEFAULT_LIMITS, validDateOnly } from './schema.mjs';
 export { projectTable, projectMatrix, projectKanban, projectCalendar, projectView } from './projectors.mjs';
 export { createRecordFieldIndex } from './record-fields.mjs';
+export { createRecordHistory } from './record-history.mjs';
 export {
   RELATIONAL_TABLE_LIMITS,
   RELATIONAL_COLUMN_KINDS,

@@ -1,8 +1,8 @@
 import React from 'react'
 import type { ReactNode } from 'react'
 import type { ViewModel, ViewRow } from '../kanban/KanbanHostContext'
-import { dayInCalendarTimeZone, isValidCalendarTimeZone, parseCalendarDate } from './dates'
-import { CALENDAR_DAY_PREVIEW_SIZE, CALENDAR_PAGE_SIZE, calendarDateLabel, calendarMonthDays, projectCalendarView, shiftCalendarMonth, visibleCalendarDays, type CalendarConfig } from './calendarProjection'
+import { addCalendarDays, dayInCalendarTimeZone, isValidCalendarTimeZone, parseCalendarDate } from './dates'
+import { CALENDAR_DAY_PREVIEW_SIZE, CALENDAR_PAGE_SIZE, calendarDateLabel, calendarMonthDays, moveCalendarRecord, projectCalendarView, shiftCalendarMonth, visibleCalendarDays, type CalendarConfig } from './calendarProjection'
 import './calendar.css'
 
 export type CalendarViewProps = {
@@ -13,6 +13,9 @@ export type CalendarViewProps = {
   onChangeConfig: (config: CalendarConfig) => void
   onNewRecord?: (seed?: Partial<Record<string, string>>) => void
   renderRecordDetail?: (row: ViewRow) => ReactNode
+  onActivateRow?: (rowId: string) => void
+  /** Save new date cells after a record is dragged to a day or moved with Alt and an arrow key. */
+  onMoveRecord?: (move: { rowId: string; values: Record<string, string> }) => void
   actionClassName?: string
   inputClassName?: string
 }
@@ -36,6 +39,8 @@ export function moveCalendarDayFocus(event: React.KeyboardEvent<HTMLButtonElemen
   buttons[Math.max(0, Math.min(buttons.length - 1, index + delta))]?.focus()
 }
 
+const moveKeys: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
+
 export const CalendarView = React.memo(function CalendarView(props: CalendarViewProps) {
   const { view, config } = props
   const projection = React.useMemo(() => {
@@ -58,22 +63,38 @@ export const CalendarView = React.memo(function CalendarView(props: CalendarView
   const dialog = React.useRef<HTMLDialogElement>(null)
   const composer = React.useRef<HTMLFormElement>(null)
   const agenda = React.useRef<HTMLElement>(null)
+  const root = React.useRef<HTMLElement>(null)
+  const dragged = React.useRef<{ row: ViewRow; from: string | null } | null>(null)
+  const refocusRowId = React.useRef<string | null>(null)
+  const [dropDay, setDropDay] = React.useState<string | null>(null)
+  const [moveMessage, setMoveMessage] = React.useState('')
   const monthPicker = React.useRef<HTMLDetailsElement>(null)
   const titleIndex = view.columns.findIndex(column => column.id === view.titleColumnId)
   const selectedRow = view.rows.find(row => row.id === selectedRowId)
   const titleFor = (row: ViewRow) => String(row.cells[titleIndex] ?? '').trim() || 'Untitled'
   const days = visibleCalendarDays(projection.days)
   const today = isValidCalendarTimeZone(config.timeZone) ? dayInCalendarTimeZone(Date.now(), config.timeZone) : ''
-  const canCreateDate = props.canMutate && Boolean(config.startColumnId) && Boolean(props.onNewRecord)
+  const canChangeDate = props.canMutate && Boolean(config.startColumnId)
     && (!props.columnTypesById || props.columnTypesById[config.startColumnId ?? ''] === 'date')
+  const canCreateDate = canChangeDate && Boolean(props.onNewRecord)
+
+  const canMoveDate = canChangeDate && Boolean(props.onMoveRecord)
 
   React.useEffect(() => { setPages({}) }, [config.month, view])
+  React.useEffect(() => {
+    const rowId = refocusRowId.current
+    if (!rowId) return
+    refocusRowId.current = null
+    const target = Array.from(root.current?.querySelectorAll<HTMLButtonElement>('button[data-calendar-record]') ?? []).find(item => item.dataset.calendarRecord === rowId)
+    target?.focus()
+  }, [view])
   React.useEffect(() => { composer.current?.querySelector('input')?.focus() }, [creatingDay])
   React.useEffect(() => {
     const current = dialog.current
     if (!current) return
-    if (selectedRow && !current.open) current.showModal()
-    else if ((!selectedRow || !props.renderRecordDetail) && current.open) current.close()
+    const show = Boolean(selectedRow && props.renderRecordDetail)
+    if (show && !current.open) current.showModal()
+    else if (!show && current.open) current.close()
   }, [props.renderRecordDetail, selectedRow])
 
   const selectDay = (day: string) => { setSelectedDay(day); setCreatingDay(null) }
@@ -97,18 +118,35 @@ export const CalendarView = React.memo(function CalendarView(props: CalendarView
     setCreatingDay(null)
     form?.closest('td')?.querySelector<HTMLButtonElement>('.base-calendar-date')?.focus()
   }
-  const recordButton = (row: ViewRow) => <li key={row.id} className="list-none min-w-0">
-    <button type="button" className="base-calendar-record" aria-pressed={selectedRowId === row.id}
+  const moveRecord = (row: ViewRow, from: string | null, to: string, refocus = false) => {
+    const values = canMoveDate ? moveCalendarRecord(view, config, row, from, to) : null
+    if (!values) return false
+    if (refocus) refocusRowId.current = row.id
+    setMoveMessage(`Moved ${titleFor(row)} to ${calendarDateLabel(to, { dateStyle: 'full' })}`)
+    props.onMoveRecord?.({ rowId: row.id, values })
+    return true
+  }
+  const recordButton = (row: ViewRow, day: string | null) => <li key={row.id} className="list-none min-w-0" draggable={canMoveDate || undefined}
+    onDragStart={canMoveDate ? event => { dragged.current = { row, from: day }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', titleFor(row)) } : undefined}
+    onDragEnd={canMoveDate ? () => { dragged.current = null; setDropDay(null) } : undefined}>
+    <button type="button" className="base-calendar-record" data-calendar-record={row.id} aria-pressed={selectedRowId === row.id}
+      aria-keyshortcuts={canMoveDate && day ? 'Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown' : undefined}
+      onKeyDown={event => {
+        const shift = moveKeys[event.key]
+        if (!shift || !day || !(event.altKey || event.metaKey)) return
+        if (moveRecord(row, day, addCalendarDays(day, shift), true)) event.preventDefault()
+      }}
       aria-haspopup={props.renderRecordDetail ? 'dialog' : undefined} aria-label={`Open record: ${titleFor(row)}`}
       title={titleFor(row)} onClick={() => {
         setSelectedRowId(row.id)
+        props.onActivateRow?.(row.id)
       }}>{titleFor(row)}</button>
   </li>
-  const pagedList = (rows: ViewRow[], key: string) => {
+  const pagedList = (rows: ViewRow[], key: string, day: string | null = null) => {
     const page = Math.min(pages[key] ?? 0, Math.max(0, Math.ceil(rows.length / CALENDAR_PAGE_SIZE) - 1))
     return <>
       <ol className="m-0 space-y-1 p-0" aria-label={`Records for ${key}`}>
-        {rows.slice(page * CALENDAR_PAGE_SIZE, (page + 1) * CALENDAR_PAGE_SIZE).map(recordButton)}
+        {rows.slice(page * CALENDAR_PAGE_SIZE, (page + 1) * CALENDAR_PAGE_SIZE).map(row => recordButton(row, day))}
       </ol>
       {rows.length > CALENDAR_PAGE_SIZE && <nav className="flex flex-wrap items-center gap-1" aria-label={`Record pages for ${key}`}>
         <button type="button" className={props.actionClassName ?? actionClass} disabled={!page}
@@ -133,7 +171,8 @@ export const CalendarView = React.memo(function CalendarView(props: CalendarView
     <button type="button" className={props.actionClassName ?? actionClass} onClick={closeComposer}>Cancel</button>
   </form>
 
-  return <section aria-label="Calendar view" className="base-data-calendar min-w-0 space-y-3 p-2">
+  return <section ref={root} aria-label="Calendar view" className="base-data-calendar min-w-0 space-y-3 p-2">
+    <p role="status" className="base-calendar-status">{moveMessage}</p>
     <header className="base-calendar-navigation">
       <details ref={monthPicker} className="base-calendar-navigator" onKeyDown={event => {
         if (event.key === 'Escape' && monthPicker.current?.open) {
@@ -170,12 +209,28 @@ export const CalendarView = React.memo(function CalendarView(props: CalendarView
     <section className="overflow-x-auto" aria-label="Month days">
       <table className="base-calendar-month-grid" aria-label={`Calendar ${config.month}`}>
         <thead><tr>{weekdays.map(day => <th key={day.full} scope="col"><abbr title={day.full}>{day.short}</abbr></th>)}</tr></thead>
-        <tbody>{Array.from({ length: days.length / 7 }, (_, week) => <tr key={week}>{days.slice(week * 7, week * 7 + 7).map(day => <td key={day.date} className="base-calendar-day" data-today={today === day.date} data-outside={!day.inMonth}>
+        <tbody>{Array.from({ length: days.length / 7 }, (_, week) => <tr key={week}>{days.slice(week * 7, week * 7 + 7).map(day => <td key={day.date} className="base-calendar-day" data-today={today === day.date} data-outside={!day.inMonth}
+          data-drop-target={dropDay === day.date || undefined}
+          onDragOver={canMoveDate ? event => {
+            if (!dragged.current || !parseCalendarDate(day.date)) return
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'move'
+            setDropDay(day.date)
+          } : undefined}
+          onDragLeave={canMoveDate ? event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropDay(null) } : undefined}
+          onDrop={canMoveDate ? event => {
+            const move = dragged.current
+            dragged.current = null
+            setDropDay(null)
+            if (!move) return
+            event.preventDefault()
+            moveRecord(move.row, move.from, day.date)
+          } : undefined}>
           <section aria-label={calendarDateLabel(day.date, { dateStyle: 'full' })}>
             <button type="button" disabled={!parseCalendarDate(day.date)} className="base-calendar-date" data-calendar-date={day.date} data-outside={!day.inMonth}
               aria-current={today === day.date ? 'date' : undefined} aria-label={`Select day ${day.date}, ${day.rows.length} records`}
               aria-pressed={selectedDay === day.date} onKeyDown={moveCalendarDayFocus} onClick={() => selectDay(day.date)}><time dateTime={day.date}>{Number(day.date.slice(-2))}</time></button>
-            <ol className="m-0 space-y-1 p-0" aria-label={`Day preview ${day.date}`}>{day.rows.slice(0, CALENDAR_DAY_PREVIEW_SIZE).map(recordButton)}</ol>
+            <ol className="m-0 space-y-1 p-0" aria-label={`Day preview ${day.date}`}>{day.rows.slice(0, CALENDAR_DAY_PREVIEW_SIZE).map(row => recordButton(row, day.date))}</ol>
             {day.rows.length > CALENDAR_DAY_PREVIEW_SIZE && <button type="button" className="base-calendar-more" aria-label={`Show all ${day.rows.length} records on ${day.date}`}
               onClick={() => { selectDay(day.date); requestAnimationFrame(() => { agenda.current?.focus(); agenda.current?.scrollIntoView?.({ block: 'nearest' }) }) }}>+{day.rows.length - CALENDAR_DAY_PREVIEW_SIZE} more</button>}
             {canCreateDate && parseCalendarDate(day.date) && (creatingDay === day.date ? dayComposer(day.date)
@@ -187,7 +242,7 @@ export const CalendarView = React.memo(function CalendarView(props: CalendarView
     {selectedDay && <aside ref={agenda} tabIndex={-1} aria-label={`Selected day ${selectedDay}`} className="base-calendar-day-agenda space-y-2">
       <header className="flex items-center justify-between gap-2"><h3>{calendarDateLabel(selectedDay, { dateStyle: 'full' })}</h3>
         <button type="button" className={props.actionClassName ?? actionClass} onClick={() => setSelectedDay(null)}>Close day</button></header>
-      {pagedList(projection.days.find(day => day.date === selectedDay)?.rows ?? [], `selected ${selectedDay}`)}
+      {pagedList(projection.days.find(day => day.date === selectedDay)?.rows ?? [], `selected ${selectedDay}`, selectedDay)}
       {!projection.days.find(day => day.date === selectedDay)?.rows.length && <p className="text-xs">No records on this day.</p>}
       {canCreateDate && <button type="button" className={props.actionClassName ?? actionClass} onClick={() => { createOnDay(selectedDay); setSelectedDay(null) }}>New record on {selectedDay}</button>}
     </aside>}

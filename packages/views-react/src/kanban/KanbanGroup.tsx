@@ -26,7 +26,7 @@ export type KanbanGroupProps = {
   groupColumnOptions: string[]
   otherColumnIndices: number[]
   onUpdateCell: (args: { rowId: string; columnId: string; nextValue: string }) => void
-  onNewRecord: (seed?: Partial<Record<string, string>>) => void
+  onNewRecord?: (seed?: Partial<Record<string, string>>) => void
   onActivateRow?: (rowId: string) => void
   isDragOver?: boolean
   getCardDragProps?: (args: { rowId: string; groupKey: string }) => KanbanCardDragProps
@@ -118,7 +118,7 @@ export const KanbanGroup = React.memo(function KanbanGroup(props: KanbanGroupPro
             </h3>
           </button>
 
-          {props.canMutate ? (
+          {props.canMutate && props.onNewRecord ? (
             <menu
               {...{ [host.markers.groupActions]: '1' }}
               className="m-0 p-0 list-none flex shrink-0 items-center gap-1 transition-opacity"
@@ -138,7 +138,7 @@ export const KanbanGroup = React.memo(function KanbanGroup(props: KanbanGroupPro
                   onClick={e => {
                     e.preventDefault()
                     e.stopPropagation()
-                    props.onNewRecord({ [groupByColumnId]: groupValue })
+                    props.onNewRecord?.({ [groupByColumnId]: groupValue })
                   }}
                 >
                   <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -186,8 +186,8 @@ export const KanbanGroup = React.memo(function KanbanGroup(props: KanbanGroupPro
                       onFocusableRowElement={props.onFocusableRowElement}
                     />
                   </li>
-                  {props.canMutate && index < props.group.rows.length - 1 ? (
-                    <KanbanNewRecordDividerRow onClick={() => props.onNewRecord({ [groupByColumnId]: groupValue })} />
+                  {props.canMutate && props.onNewRecord && index < props.group.rows.length - 1 ? (
+                    <KanbanNewRecordDividerRow onClick={() => props.onNewRecord?.({ [groupByColumnId]: groupValue })} />
                   ) : null}
                 </React.Fragment>
               )
@@ -196,8 +196,8 @@ export const KanbanGroup = React.memo(function KanbanGroup(props: KanbanGroupPro
             {limit !== undefined && pageSize && limit < props.group.rows.length ? (
               <li><button type="button" aria-label={`Show more ${groupLabel} records`} onClick={() => setLimit(limit + pageSize)}>Show more</button></li>
             ) : null}
-            {props.canMutate ? (
-              <KanbanNewRecordDividerRow onClick={() => props.onNewRecord({ [groupByColumnId]: groupValue })} />
+            {props.canMutate && props.onNewRecord ? (
+              <KanbanNewRecordDividerRow onClick={() => props.onNewRecord?.({ [groupByColumnId]: groupValue })} />
             ) : null}
             {props.showLaneDropPreview ? (
               <li className="list-none">

@@ -10,6 +10,8 @@ export const DEFAULT_LIMITS = Object.freeze({
   maxFilterDepth: 6,
   maxSortKeys: 8,
   maxPageSize: 250,
+  maxBatchChanges: 250,
+  maxViewsPerTable: 64,
   maxOperationBytes: 500 * 1024,
 });
 
@@ -23,6 +25,11 @@ export function plainObject(value, label = 'value') {
     && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null),
   'INVALID_REQUEST', `${label} must be a plain object`);
   return value;
+}
+
+export function allowedKeys(payload, allowed, required = []) {
+  assert(Object.keys(payload).every(key => allowed.includes(key)), 'INVALID_REQUEST', 'Payload contains an unsupported property');
+  for (const key of required) assert(hasOwn(payload, key), 'INVALID_REQUEST', `Missing payload property: ${key}`);
 }
 
 export function validateId(value, label = 'id') {

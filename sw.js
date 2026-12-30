@@ -1,11 +1,12 @@
-const CACHE = 'agentic-base-app-v44';
+const CACHE = 'agentic-base-app-v45';
 const ASSETS = [
-  '/?v=32', '/demo/?v=32', '/demo/index.html?v=32', '/demo/app.mjs?v=34', '/demo/styles.css?v=34',
-  '/demo/browser-data-view.js?v=34', '/demo/dropdown-menus.js?v=31', '/demo/browser-data-view.css?v=34', '/demo/manifest.webmanifest?v=32',
-  '/demo/multi-d-tiktok-demo.html', '/demo/multi-d-tiktok-demo.mjs?v=5',
+  '/?v=33', '/demo/?v=33', '/demo/index.html?v=33', '/demo/app.mjs?v=35', '/demo/styles.css?v=34',
+  '/demo/browser-data-view.js?v=35', '/demo/dropdown-menus.js?v=31', '/demo/browser-data-view.css?v=35', '/demo/manifest.webmanifest?v=32',
+  '/demo/multi-d-tiktok-demo.html', '/demo/multi-d-tiktok-demo.mjs?v=6',
   '/demo/toolbar.css', '/src/index.mjs', '/src/errors.mjs', '/src/schema.mjs', '/src/query.mjs',
   '/src/projectors.mjs', '/src/engine.mjs', '/src/adapters/memory.mjs',
   '/src/adapters/indexeddb.mjs', '/src/record-links.mjs', '/src/record-fields.mjs',
+  '/src/record-changes.mjs', '/src/record-history.mjs', '/src/saved-views.mjs',
   '/src/relational-table.mjs', '/src/record-workspace.mjs', '/src/record-field-controls.mjs',
 ];
 

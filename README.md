@@ -27,6 +27,37 @@ Use `createRecordFieldIndex(tables, records)` on an authorized snapshot for pick
 
 `queryRelationalTable` from `@agentic-base/views-react/relational-table` filters, sorts and groups a table, with count, sum, average, minimum and maximum for each numeric column. Set `groupBy` for the rows and `splitBy` for the columns of a cross-tab. Every group then has one `splits` entry per column value, in the same order, including the empty ones. The result carries `splits` and `totals` for the column and grand totals. The offline browser data-view bundle exports the same function.
 
+## Save, change and undo
+
+`record.batch` saves up to 250 creates, updates and deletes for one table as one base revision. Either every change is saved or none is. Each change needs the same permission it would need on its own, and each update or delete names the record revision it read.
+
+```js
+await engine.execute({ contractVersion: 1, actorId, operation: 'record.batch', payload: {
+  baseId, tableId, expectedRevision, changes: [
+    { operation: 'update', recordId, expectedRecordRevision, values },
+    { operation: 'delete', recordId: otherId, expectedRecordRevision: otherRevision },
+    { operation: 'create', values: newValues },
+  ],
+} });
+```
+
+The result includes `undo`, the changes that put those records back. To step back through several edits, use `createRecordHistory(send)`, where `send(changes)` runs one batch and returns its data. It offers `apply`, `undo`, `redo`, `clear`, `canUndo` and `canRedo`. A step that would overwrite someone else's change is refused with `CONFLICT`. History lives in memory and ends with the page.
+
+### Saved views
+
+`view.set` stores a named view with its table: the kind, its fields, a filter and a sort order. `view.delete` removes it, and `table.list` returns each table's `views`. Read one with `view.project` and a `viewId`. The page can vary, and so can a calendar's `month`; anything else is read as stored. A field change that would break a saved view is refused with the view's name.
+
+All views follow the requested sort order. Kanban lanes include a `count` of every matching record, even when the cards are one page. A calendar view accepts an `endFieldId`, and a record then appears on each day it covers.
+
+### Edit from any view
+
+`mountDataView` offers table, multi-dimensional, Kanban and calendar layouts, all read-only by default. Pass `onEditCells({ rowId, values })` to edit table cells, move cards between lanes and move records between days, and `onCreateRow(values)` to add records. The host checks and saves the values, then calls `update`. A pivoted table stays read-only, and so does any row with `readOnly: true`.
+
+- **Calendar:** set `layout: 'calendar'`, `calendar: { startColumnId, endColumnId, month }` and `onCalendarChange`. Dates are `YYYY-MM-DD`. Timestamps are shown but cannot be moved.
+- **Columns:** `kind` accepts `date`, `number` and `checkbox` as well as text and select kinds. `options` sets the choices and the lane order, including empty lanes.
+- **Keyboard:** arrow keys move between cells and Enter edits. Alt with an arrow key moves a card between lanes or a record between days. Touch users move a card from its menu.
+- **Toolbar:** `mountRecordViewToolbar` lists the calendar only when `layouts` includes it. `views` adds a saved-view picker, and `undo`, `redo`, `saveView` and `deleteView` are available actions.
+
 ## Local demo
 
 Requires Node.js 22 or later for the development scripts. No package install is needed.
@@ -35,13 +66,13 @@ Requires Node.js 22 or later for the development scripts. No package install is 
 npm run dev
 ```
 
-Open `http://127.0.0.1:4174/`. Choose **Create local sample** to create a base and sample records. Reload the page to read the same origin-local data. The service worker caches only the static demo and source modules; record data stays in IndexedDB.
+Open `http://127.0.0.1:4174/`. Choose **Create local sample** to create a base and sample records. Edit them in the table, board or calendar, save a view, and undo a change. Reload the page to read the same origin-local data. The service worker caches only the static demo and source modules; record data stays in IndexedDB.
 
 ## Contract use
 
 Import `createBaseEngine` and `IndexedDBAdapter` from `src/index.mjs`. Supply an authorization callback for each operation. The callback is the caller's local policy hook; it is not an identity system or a security boundary against other same-origin code. See [Product scope](docs/PRODUCT.md), [development](docs/DEVELOPMENT.md), [deployment](docs/DEPLOY.md), and [rollback](docs/ROLLBACK.md).
 
-Record writes require both an expected base revision and, for update/delete, an expected record revision. Conflicts return typed errors without partial writes. Views are pure projections of a bounded snapshot.
+Record writes require both an expected base revision and, for update/delete, an expected record revision. Conflicts return typed errors without partial writes. Views are pure projections of a bounded snapshot. Saved views need no storage migration: they are kept on the table record.
 
 ## Scope and status
 

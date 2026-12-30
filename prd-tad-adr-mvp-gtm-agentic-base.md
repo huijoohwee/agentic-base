@@ -1,18 +1,18 @@
 ---
 title: "agentic-base: Headless Data and Views"
 doc_type: "PRD-TAD-ADR-MVP-GTM"
-version: "0.9.46"
-revision: "0.9.46"
-date: "2026-10-23"
+version: "0.9.47"
+revision: "0.9.47"
+date: "2026-12-30"
 lang: "en-US"
 frontmatter_contract: "required"
 owner: "Portable structured-data and file product function"
 continuity_id: "headless-data-base"
-prd_revision: "0.9.46"
-tad_revision: "0.9.46"
-adr_revision: "0.9.46"
-mvp_revision: "0.9.46"
-gtm_revision: "0.9.46"
+prd_revision: "0.9.47"
+tad_revision: "0.9.47"
+adr_revision: "0.9.47"
+mvp_revision: "0.9.47"
+gtm_revision: "0.9.47"
 local_rung: "dev-proven"
 delivered_rung: "undocumented"
 lane: "authoring"
@@ -70,9 +70,9 @@ Acceptance conditions and current results are joined in the MVP Evidence Registe
 | ID | Priority | Required behavior | Verification condition |
 |---|---|---|---|
 | R1 | Must | A versioned JSON contract describes bases, tables, typed fields, records, views, limits, and typed errors with stable opaque IDs | V1: valid fixtures pass; malformed and unknown required fields fail before storage mutation |
-| R2 | Must | The owner exposes bounded create/read/update/delete operations for opted-in bases, tables, and records | V2: operation fixtures prove identity stability, field validation, and explicit not-found/conflict errors |
+| R2 | Must | The owner exposes bounded create/read/update/delete operations for opted-in bases, tables, and records; one batch saves completely or not at all, needs each change's own permission, and returns its undo | V2: operation fixtures prove identity stability, field validation, and explicit not-found/conflict errors |
 | R3 | Must | One storage-adapter interface supports atomic commits, schema-version checks, and expected-revision writes; the first adapter uses native browser persistence | V3: reload/offline fixtures read back committed values; injected failures leave no partial write |
-| R4 | Must | Table, Multi-dimensional Table, Kanban, and Calendar project the same persisted record identities deterministically | V4: golden fixtures yield expected IDs, cell counts, axes, lanes, and dates for all four kinds |
+| R4 | Must | Table, Multi-dimensional Table, Kanban, and Calendar project the same persisted record identities deterministically, in the requested order, from a request or a view saved with its table | V4: golden fixtures yield expected IDs, cell counts, axes, lanes, and dates for all four kinds |
 | R5 | Must | Unsupported, invalid, unauthorized, conflicting, or over-budget requests fail visibly without partial output | V5: boundary fixtures return stable typed errors and leave the prior committed state intact |
 | R6 | Must | A caller's scoped authorization is checked at the owning adapter before any read or write; route names and discovery metadata grant no access | V6: denied read/write fixtures produce no data disclosure or mutation |
 | R7 | Should | Existing `/`, `@`, `#`, MCP, or WebMCP surfaces call the same operation contract without protocol-specific duplicate handlers; any shared host is a separately gated increment | V7: adapter conformance calls the same handler; bindings pass collision and authority review |
