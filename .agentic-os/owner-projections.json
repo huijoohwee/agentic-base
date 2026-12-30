@@ -1,4 +1,9 @@
 {
+  "packages/views-react/src/browser/base-profile.css": {
+    "owner": "agentic-design-system",
+    "source": "site/vendor/base-profile.css",
+    "pin": "b7dc2bed326823a49615bd506e1b7c8a70186b1f"
+  },
   "packages/views-react/src/browser/shared-ui-profile.css": {
     "owner": "agentic-design-system",
     "source": "site/vendor/shared-ui-profile.css",
