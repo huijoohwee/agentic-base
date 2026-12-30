@@ -44,7 +44,7 @@
     {
       "path": "packages/views-react/src/browser/base-profile.pin.json",
       "bytes": 652,
-      "sha256": "51e4c957ba87fec4df3c0b9ee99bc25c70a3d741bf58ecc3d5fccddf933a9539"
+      "sha256": "65ad5fcaeb86a54da6de101898dd94dc6b0f41c04b3d25c4e33903544a740cdb"
     },
     {
       "path": "packages/views-react/src/browser/browserDataView.css",
@@ -69,7 +69,7 @@
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.pin.json",
       "bytes": 1024,
-      "sha256": "33fe464e8d8edbcca347fb20e923820fe6584a0c1770e75a3cb7151128195aed"
+      "sha256": "a99bb7ee396840701736b97bb1ed238276d191a66faef30669b561edfcaec820"
     },
     {
       "path": "packages/views-react/src/calendar/CalendarView.tsx",
@@ -99,7 +99,7 @@
     {
       "path": "packages/views-react/src/controls/icons.pin.json",
       "bytes": 285,
-      "sha256": "e13227f0b9f4cacd3827c5d3d20b8b14a4500284a0f9b4d09bf7a305cb4354e2"
+      "sha256": "c810a9fb940077dc97b069bcac2e5b9296132f98cc9b3a1054fd46b42548c921"
     },
     {
       "path": "packages/views-react/src/dashboard/DashboardCharts.tsx",
@@ -270,8 +270,8 @@
   "outputs": [
     {
       "path": "browser-data-view.js",
-      "bytes": 432425,
-      "sha256": "b3ac70180b51b9dc364759fbdfd770594e1d32d0f9c0a0acb6050ca1191202db"
+      "bytes": 433248,
+      "sha256": "4236e991653795e31ef268c28734ea1551cb01fee46679f81a457fb60821e3e6"
     },
     {
       "path": "dropdown-menus.js",
