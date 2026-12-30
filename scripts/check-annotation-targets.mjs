@@ -26,7 +26,9 @@ await new Promise((resolve, reject) => {
 
 let browser;
 try {
-  browser = await chromium.launch({ headless: true });
+  // Use the pinned Playwright browser unless the caller names another Chromium.
+  const executablePath = process.env.CHROME_PATH;
+  browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   const pageErrors = [];
