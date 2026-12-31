@@ -1,8 +1,8 @@
-import { CONTRACT, LIMITS, STARTER_GRID, SheetsError, addressOf, byteLength, fitsGrid, requireValue, validateWorkbook } from './schema.mjs';
-import { OFFICE_CONTRACT, OFFICE_LIMITS, evaluateOfficeWorkbook, parseA1Range, parseA1Ref, parseOfficeCell, renameSheetInFormula, shiftFormulaTokens } from './formula-engine.mjs';
+import { CONTRACT, CURRENCIES, LIMITS, STARTER_GRID, SheetsError, addressOf, byteLength, fitsGrid, requireValue, validateWorkbook } from './schema.mjs';
+import { OFFICE_CONTRACT, OFFICE_LIMITS, evaluateOfficeWorkbook, parseA1Range, parseA1Ref, parseOfficeCell, renameSheetInFormula } from './formula-engine.mjs';
+import { mapLiveBindings, moveRange, structuralEdit } from './structural-edit.mjs';
 export { OFFICE_CONTRACT, OFFICE_LIMITS, parseA1Range, parseA1Ref, parseOfficeCell };
 
-const CURRENCY_SYMBOLS = Object.freeze({ USD: '$', EUR: '€', GBP: '£', JPY: '¥', SGD: 'S$', AUD: 'A$', CAD: 'C$', HKD: 'HK$' });
 const EXCEL_EPOCH = Date.UTC(1899, 11, 30), clone = v => structuredClone(v);
 
 function normalizeSheet(raw = {}, index = 0) {
@@ -17,6 +17,7 @@ function normalizeSheet(raw = {}, index = 0) {
     filter: raw.filter ? clone(raw.filter) : null, sorts: clone(raw.sorts || []),
     validations: clone(raw.validations || {}), conditionalRules: clone(raw.conditionalRules || []),
     hyperlinks: clone(raw.hyperlinks || {}), notes: clone(raw.notes || {}), sparklines: clone(raw.sparklines || {}),
+    columnWidths: clone(raw.columnWidths || {}), charts: clone(raw.charts || []),
   };
   for (const [addr, cellRaw] of Object.entries(raw.cells || {})) {
     const parsed = parseOfficeCell(cellRaw), coord = parseA1Ref(addr, OFFICE_LIMITS);
@@ -79,35 +80,29 @@ export function projectActiveSheetToV1(officeBook) {
   return validateWorkbook({ contract: CONTRACT, schemaVersion: 1, workbookId: safeId(officeBook.workbookId), sheetId: safeId(active.sheetId), name: (officeBook.name || 'Workbook').slice(0, 60), revision: Math.max(1, officeBook.revision), rows: maxR, columns: maxC, cells, operations: [] });
 }
 
-const stripHistory = book => { const { undoStack: _u, redoStack: _r, ...rest } = book; return clone(rest); };
-
-function structuralEdit(book, sheet, axis, index, delta) {
-  const idx = Math.max(0, Math.trunc(index ?? 0));
-  if (axis === 'row') sheet.rows = Math.min(OFFICE_LIMITS.rows, Math.max(1, sheet.rows + delta));
-  else sheet.columns = Math.min(OFFICE_LIMITS.columns, Math.max(1, sheet.columns + delta));
-  for (const k of ['cells', 'styles', 'hyperlinks', 'notes', 'sparklines']) {
-    const next = {};
-    for (const [addr, val] of Object.entries(sheet[k] || {})) {
-      const c = parseA1Ref(addr, OFFICE_LIMITS); if (!c) continue;
-      const p = axis === 'row' ? c.row : c.column;
-      if (delta < 0 && p >= idx && p < idx - delta) continue;
-      const np = p >= idx ? p + delta : p, nr = axis === 'row' ? np : c.row, nc = axis === 'col' ? np : c.column;
-      if (nr >= 0 && nc >= 0 && nr < sheet.rows && nc < sheet.columns) next[addressOf(nr, nc)] = val;
-    }
-    sheet[k] = next;
-  }
-  sheet.merges = (sheet.merges || []).flatMap(m => {
-    const r = parseA1Range(`${m.start}:${m.end}`, OFFICE_LIMITS); if (!r) return [];
-    let a = axis === 'row' ? r.startRow : r.startCol, b = axis === 'row' ? r.endRow : r.endCol;
-    if (delta > 0) { if (a >= idx) a += delta; if (b >= idx) b += delta; }
-    else { const end = idx - delta - 1; if (a >= idx && b <= end) return []; if (a >= idx) a = Math.max(idx, a + delta); if (b >= idx) b = Math.max(a, b + delta); }
-    const sr = axis === 'row' ? a : r.startRow, er = axis === 'row' ? b : r.endRow, sc = axis === 'col' ? a : r.startCol, ec = axis === 'col' ? b : r.endCol;
-    return ((sr !== er || sc !== ec) && er < sheet.rows && ec < sheet.columns) ? [{ start: addressOf(sr, sc), end: addressOf(er, ec) }] : [];
+export const COLUMN_WIDTH = Object.freeze({ min: 48, max: 640 });
+export const CHART_KINDS = Object.freeze(['column', 'line', 'area']), CHART_TONES = Object.freeze(['blue', 'green', 'amber', 'rose', 'slate']);
+/** Read a chart's labels and numbers from its range. A first column with text supplies labels, and a first row with text names each series. */
+export function chartSeries(book, sheetId, chart, evaluated = evaluateOfficeWorkbook(book)) {
+  const sheet = book.sheets[sheetId], r = parseA1Range(chart.range, sheet), results = evaluated.sheets[sheetId] || {};
+  if (!r) return { names: [], points: [] };
+  const at = (row, column) => results[addressOf(row, column)], text = cell => cell && !cell.error && typeof cell.value === 'string' && cell.value.trim() !== '';
+  const lines = Array.from({ length: r.endRow - r.startRow + 1 }, (_, i) => r.startRow + i), fields = Array.from({ length: r.endCol - r.startCol + 1 }, (_, i) => r.startCol + i);
+  const header = lines.length > 1 && fields.slice(-1).every(c => text(at(r.startRow, c))), body = header ? lines.slice(1) : lines;
+  const labelled = fields.length > 1 && body.some(row => text(at(row, r.startCol))), values = labelled ? fields.slice(1) : fields;
+  const names = values.map(c => header && text(at(r.startRow, c)) ? at(r.startRow, c).value : `Column ${addressOf(0, c).slice(0, -1)}`);
+  const column = values[Math.min(chart.series || 0, values.length - 1)], seen = new Set(), numfmt = row => sheet.styles[addressOf(row, column)]?.numfmt || 'general';
+  const points = body.flatMap(row => {
+    const value = at(row, column)?.value; if (typeof value !== 'number' || !Number.isFinite(value)) return [];
+    const base = (labelled && at(row, r.startCol)?.value != null ? formatCellValue(at(row, r.startCol).value, sheet.styles[addressOf(row, r.startCol)]?.numfmt).trim() : '') || addressOf(row, column), short = base.slice(0, 200);
+    let label = short; for (let count = 2; seen.has(label); count++) label = `${short} (${count})`;
+    seen.add(label);
+    return [{ label, tickLabel: short, value, ...(numfmt(row) === 'general' ? {} : { detail: formatCellValue(value, numfmt(row)) }) }];
   });
-  for (const s of Object.values(book.sheets)) for (const [a, c] of Object.entries(s.cells)) {
-    if (c.type === 'formula') s.cells[a] = { type: 'formula', value: shiftFormulaTokens(c.value, { sheetName: sheet.name, currentSheet: s.name, axis, index: idx, delta }) };
-  }
+  return { names, points };
 }
+
+const stripHistory = book => { const { undoStack: _u, redoStack: _r, ...rest } = book; return clone(rest); };
 
 export function applyOfficeCommand(officeBook, command) {
   requireValue(officeBook?.contract === OFFICE_CONTRACT, 'VERSION', 'Expected office workbook v2');
@@ -123,11 +118,13 @@ export function applyOfficeCommand(officeBook, command) {
     case 'setWorkbookName': requireValue(typeof p.name === 'string' && p.name.trim(), 'INVALID', 'Name required'); next.name = p.name.trim(); break;
     case 'setActiveSheet': next.activeSheetId = getSheet(p.sheetId).sheetId; break;
     case 'setCells': {
+      // An item may also carry a style, so a paste stays one undo step. A null style clears it.
       const s = getSheet(), list = Array.isArray(p.changes) ? p.changes : Object.entries(p.cells || {}).map(([address, cell]) => ({ address, cell }));
       for (const item of list) {
         const ref = parseA1Ref(item.address, OFFICE_LIMITS); requireValue(ref, 'REFERENCE', 'Invalid address');
         const parsed = parseOfficeCell('cell' in item ? item.cell : item.value);
         if (!parsed) delete s.cells[ref.address]; else { s.cells[ref.address] = parsed; s.rows = Math.max(s.rows, ref.row + 1); s.columns = Math.max(s.columns, ref.column + 1); }
+        if (item.style && Object.keys(item.style).length) s.styles[ref.address] = clone(item.style); else if ('style' in item) delete s.styles[ref.address];
       }
       break;
     }
@@ -164,6 +161,21 @@ export function applyOfficeCommand(officeBook, command) {
     case 'deleteRows': structuralEdit(next, getSheet(), 'row', p.index ?? p.row ?? 0, -Math.max(1, Math.trunc(p.count ?? 1))); break;
     case 'insertColumns': structuralEdit(next, getSheet(), 'col', p.index ?? p.column ?? 0, Math.max(1, Math.trunc(p.count ?? 1))); break;
     case 'deleteColumns': structuralEdit(next, getSheet(), 'col', p.index ?? p.column ?? 0, -Math.max(1, Math.trunc(p.count ?? 1))); break;
+    case 'moveRange': moveRange(next, getSheet(), p.range, p.to); break;
+    case 'setColumnWidth': {
+      const s = getSheet(), r = typeof p.column === 'number' ? { startCol: p.column, endCol: p.column } : rangeAddrs(s, p.range), width = Math.round(Number(p.width));
+      requireValue(p.width == null || (width >= COLUMN_WIDTH.min && width <= COLUMN_WIDTH.max), 'INVALID', `Column width must be ${COLUMN_WIDTH.min} to ${COLUMN_WIDTH.max} pixels`);
+      for (let c = r.startCol; c <= r.endCol; c++) if (p.width == null) delete s.columnWidths[c]; else s.columnWidths[c] = width;
+      break;
+    }
+    case 'upsertChart': {
+      const s = getSheet(), { id, kind = 'column', tone = 'blue', title = '', series = 0 } = p.chart || p, r = rangeAddrs(s, (p.chart || p).range);
+      requireValue(CHART_KINDS.includes(kind) && CHART_TONES.includes(tone), 'INVALID', 'Unknown chart type or color');
+      const chart = { id: String(id || `chart_${next.revision}`), kind, tone, title: String(title).slice(0, 120), range: `${r.start}:${r.end}`, series: Math.max(0, Math.trunc(series)) };
+      requireValue(chartSeries(next, s.sheetId, chart).points.length, 'INVALID', 'Select at least one number to chart');
+      const at = s.charts.findIndex(item => item.id === chart.id); if (at < 0) s.charts.push(chart); else s.charts[at] = chart; break;
+    }
+    case 'deleteChart': { const s = getSheet(); s.charts = s.charts.filter(item => item.id !== (p.chartId ?? p.id)); break; }
     case 'addSheet': {
       requireValue(next.sheetOrder.length < OFFICE_LIMITS.sheets, 'LIMIT', 'Worksheet limit reached');
       let idx = next.sheetOrder.length + 1, id = p.sheetId || `sheet_${idx}`; while (next.sheets[id]) id = `sheet_${++idx}`;
@@ -190,6 +202,7 @@ export function applyOfficeCommand(officeBook, command) {
       requireValue(!Object.values(next.sheets).some(o => o.sheetId !== s.sheetId && o.name.toLowerCase() === nn.toLowerCase()), 'CONFLICT', 'Duplicate worksheet name');
       const old = s.name; s.name = nn;
       for (const sh of Object.values(next.sheets)) for (const [a, c] of Object.entries(sh.cells)) if (c.type === 'formula') sh.cells[a] = { type: 'formula', value: renameSheetInFormula(c.value, old, nn) };
+      mapLiveBindings(next, (key, range) => key.toLowerCase() === old.toLowerCase() ? { sheet: nn, range } : null);
       break;
     }
     case 'reorderSheet': {
@@ -281,7 +294,7 @@ export function redoOffice(b) {
 export function formatCellValue(rawValue, numfmt = 'general', currency = 'USD') {
   if (rawValue === null || rawValue === undefined || rawValue === '') return '';
   if (typeof rawValue === 'boolean') return rawValue ? 'TRUE' : 'FALSE';
-  const fmt = String(numfmt || 'general'), sym = CURRENCY_SYMBOLS[currency] || '$';
+  const fmt = String(numfmt || 'general'), named = /\[\$([^\]$-][^\]-]*)[^\]]*\](\s?)/.exec(fmt), sym = named ? named[1] + named[2] : CURRENCIES[currency]?.symbol ?? '$';
   if (fmt === 'date' || /yyyy/i.test(fmt)) {
     if (typeof rawValue === 'number' && Number.isFinite(rawValue)) { const d = new Date(Math.round(rawValue) * 86400000 + EXCEL_EPOCH); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`; }
     return String(rawValue);
@@ -403,45 +416,6 @@ export function bindLiveTokens(text, officeBook, evalResult = null) {
     if (/^\s*(?:```|~~~)/.test(line)) { fence = !fence; return line; }
     return fence ? line : line.replace(/(`[^`]*`)|\{\{([^{}\n]+)\}\}/g, (m, code, tok) => code ? code : resolveToken(tok));
   }).join('\n');
-}
-
-export function lintPresentationDeck(deck, officeBook = null, evalResult = null) {
-  const stageWidth = deck?.stageWidth || 960, stageHeight = deck?.stageHeight || 540;
-  const evaluated = officeBook ? (evalResult || evaluateOfficeWorkbook(officeBook)) : null;
-  const bind = s => officeBook ? bindLiveTokens(String(s ?? ''), officeBook, evaluated) : String(s ?? '');
-  let rawSlides = Array.isArray(deck?.slides) && deck.slides.length ? deck.slides : null;
-  if (!rawSlides) {
-    rawSlides = bind(deck?.markdown || '').split(/\n^\s*-{3,}\s*$\n?/m).map(s => s.trim()).filter(Boolean).map((chunk, i) => {
-      const lines = chunk.split('\n').map(l => l.trim()).filter(Boolean), hm = /^#{1,3}\s+(.+)$/.exec(lines[0] || '');
-      return { id: `slide_${i + 1}`, title: hm ? hm[1] : (lines[0] || ''), body: lines.slice(1).join('\n'), layout: i === 0 ? 'title' : 'content' };
-    });
-  }
-  const findings = [], slides = rawSlides.map((s, slideIndex) => {
-    const slideId = s.id || `slide_${slideIndex + 1}`, title = bind(s.title || ''), sub = s.subtitle ? bind(s.subtitle) : '';
-    const metricLine = Array.isArray(s.metrics) && s.metrics.length ? s.metrics.map(m => `${m.label}: ${bind(m.value)}`).join(' · ') : '';
-    const bodyText = [sub, metricLine, bind(s.body ?? s.markdown ?? '')].filter(Boolean).join('\n');
-    const elements = s.elements ? s.elements.map((el, j) => ({
-      id: el.id || `${slideId}_el_${j + 1}`, kind: el.kind || 'body', x: +(el.x ?? 56), y: +(el.y ?? 132),
-      width: +(el.width ?? 848), height: +(el.height ?? 320), fontSize: +(el.fontSize ?? 18), text: bind(el.text ?? ''),
-    })) : [
-      ...(title ? [{ id: `${slideId}_title`, kind: 'heading', x: 48, y: 40, width: 864, height: 64, fontSize: 28, text: title }] : []),
-      ...(bodyText ? [{ id: `${slideId}_body`, kind: 'body', x: 48, y: 120, width: 864, height: 360, fontSize: 18, text: bodyText }] : []),
-    ];
-    if (!title.trim() && !elements.some(el => String(el.text || '').trim())) findings.push({ slideIndex, slideId, code: 'empty_slide', message: `Slide ${slideIndex + 1} has no visible content.` });
-    for (let i = 0; i < elements.length; i++) {
-      const a = elements[i], lines = String(a.text || '').split('\n').filter(Boolean);
-      if (a.x < 0 || a.y < 0 || a.width <= 0 || a.height <= 0 || a.x + a.width > stageWidth || a.y + a.height > stageHeight) findings.push({ slideIndex, slideId, elementId: a.id, code: 'off_stage', message: `Element ${a.id} extends outside stage.` });
-      if (a.kind === 'body' && lines.filter(l => /^\s*(?:[-*•]|\d+[.)])\s+/.test(l)).length > 7) findings.push({ slideIndex, slideId, elementId: a.id, code: 'dense_bullets', message: `Element ${a.id} exceeds 7 bullets.` });
-      const cpl = Math.max(8, Math.floor(a.width / Math.max(6, a.fontSize * 0.56))), wrapped = lines.reduce((sum, l) => sum + Math.max(1, Math.ceil(l.length / cpl)), 0);
-      if (wrapped * (a.fontSize * 1.35) > a.height) findings.push({ slideIndex, slideId, elementId: a.id, code: 'text_overflow', message: `Text in ${a.id} overflows box.` });
-      for (let j = i + 1; j < elements.length; j++) {
-        const b = elements[j];
-        if (Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1) findings.push({ slideIndex, slideId, elementId: a.id, code: 'element_overlap', message: `Elements ${a.id} and ${b.id} overlap.` });
-      }
-    }
-    return { index: slideIndex, id: slideId, layout: s.layout || 'content', title, elements, speakerNotes: bind(s.speakerNotes || s.notes || '') };
-  });
-  return { ok: findings.length === 0, stageWidth, stageHeight, slides, findings };
 }
 
 export function createRichSampleOfficeWorkbook() {

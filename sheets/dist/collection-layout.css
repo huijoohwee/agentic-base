@@ -60,12 +60,23 @@ table[data-agentic-table-fit="container"] {
 .agentic-collection[data-layout="grid"] {
   gap: var(--agentic-control-padding-inline);
 }
+/* The one repeating-track formula for collections. Content and column options set its inputs and never write their own tracks. */
 .agentic-collection[data-layout="grid"] {
   --agentic-collection-max-columns: 3;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(11rem,
+  --agentic-collection-min-column: 11rem;
+  --agentic-collection-fill: auto-fit;
+  grid-template-columns: repeat(var(--agentic-collection-fill), minmax(min(100%, max(var(--agentic-collection-min-column),
     (100% + var(--agentic-control-padding-inline)) / var(--agentic-collection-max-columns) - var(--agentic-control-padding-inline)
   )), 1fr));
 }
+/* Pictures and clips stay the same size however few there are, and fill the gaps around an opened entry. */
+.agentic-collection:where([data-layout="grid"])[data-content="media"] {
+  --agentic-collection-max-columns: 6;
+  --agentic-collection-min-column: 5rem;
+  --agentic-collection-fill: auto-fill;
+  grid-auto-flow: dense;
+}
+.agentic-collection[data-content="media"] > [data-agentic-collection-detail] { grid-column: 1 / -1; }
 .agentic-collection[data-columns="2"] { --agentic-collection-max-columns: 2; }
 .agentic-collection[data-columns="4"] { --agentic-collection-max-columns: 4; }
 
@@ -93,14 +104,77 @@ table[data-agentic-table-fit="container"] {
   gap: var(--agentic-control-padding-inline);
 }
 .agentic-collection-item[data-layout="grid"] { overflow: hidden; }
+/* A picture tile uses the same item and slots: preview fills it, trailing is its number and title is its words. */
+.agentic-collection-item[data-content="media"] {
+  position: relative;
+  isolation: isolate;
+  inline-size: 100%;
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  border: 0;
+  box-sizing: border-box;
+  background: var(--agentic-intent-neutral-bg);
+  overflow: hidden;
+}
+.agentic-collection-item[data-content="media"]:not(:has(> .agentic-collection-preview)) { border: var(--agentic-panel-border); }
+.agentic-collection-item[data-content="media"] > .agentic-collection-preview {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+  padding: 0;
+  border: 0;
+}
+.agentic-collection-item[data-content="media"] > .agentic-collection-preview > :is(img, video) {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+/* A clip covers its still picture once it can play, so a clip that cannot leaves the picture. */
+.agentic-collection-preview > video[data-agentic-preview]:not([data-agentic-preview="ready"]) { visibility: hidden; }
+.agentic-collection-item[data-content="media"] > .agentic-collection-title {
+  position: absolute;
+  inset: var(--agentic-control-padding-inline) var(--agentic-control-padding-inline) auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  color: var(--agentic-text-subtle);
+  font-size: .75rem;
+  font-weight: 400;
+  line-height: 1rem;
+  white-space: normal;
+}
+.agentic-collection-item[data-content="media"] > .agentic-collection-trailing {
+  position: absolute;
+  inset-block-end: var(--agentic-control-padding-inline);
+  inset-inline-start: var(--agentic-control-padding-inline);
+  padding: var(--agentic-control-padding-block) var(--agentic-control-padding-inline);
+  border-radius: var(--agentic-control-radius);
+  background: var(--agentic-panel-background);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1rem;
+}
+.agentic-collection-item[data-content="media"][data-emphasis="strong"] > .agentic-collection-trailing {
+  background: var(--agentic-control-selected-foreground);
+  color: var(--agentic-panel-background);
+}
+.agentic-collection-item[data-content="media"][data-emphasis="strong"] > .agentic-collection-title { color: var(--agentic-panel-foreground); }
+/* Quiet tiles step back until someone reaches for one. */
+.agentic-collection-item[data-content="media"][data-emphasis="soft"]:not(:hover, :focus-visible, [aria-expanded="true"]) > .agentic-collection-preview {
+  filter: grayscale(1);
+  opacity: .4;
+}
 .agentic-collection-item:is(button, [role="button"]):not(:disabled, [aria-disabled="true"]) { cursor: pointer; }
 .agentic-collection-item:is(button, [role="button"], a):not(:disabled, [aria-disabled="true"]):hover {
   background: var(--agentic-control-hover-background);
 }
-.agentic-collection-item:is(:focus-visible, [aria-current="true"], [aria-selected="true"]) {
+.agentic-collection-item:is(:focus-visible, [aria-current="true"], [aria-selected="true"], [data-content="media"][aria-expanded="true"]) {
   outline: var(--agentic-control-focus-width) solid var(--agentic-control-selected-foreground);
   outline-offset: calc(-1 * var(--agentic-control-focus-width));
 }
+.agentic-collection-item:focus-visible { outline-color: var(--agentic-control-focus); }
 .agentic-collection-leading, .agentic-collection-preview {
   display: inline-flex;
   align-items: center;
@@ -126,10 +200,10 @@ table[data-agentic-table-fit="container"] {
 }
 .agentic-collection-title { font-weight: 600; }
 .agentic-collection-meta, .agentic-collection-trailing {
-  color: var(--agentic-base-muted, var(--kg-text-secondary, GrayText));
+  color: var(--agentic-text-subtle);
 }
-.agentic-collection-trailing { font-family: var(--agentic-font-mono, monospace); }
-.agentic-collection-term { font-family: var(--agentic-font-mono, monospace); font-weight: 600; margin: 0; }
+.agentic-collection-trailing { font-family: var(--agentic-font-mono); }
+.agentic-collection-term { font-family: var(--agentic-font-mono); font-weight: 600; margin: 0; }
 @media (pointer: coarse) {
   .agentic-collection-item[data-layout="list"]:is(button, [role="button"], a) {
     min-block-size: var(--agentic-row-height-touch);
@@ -166,12 +240,52 @@ table[data-agentic-table-fit="container"] {
   z-index: 30;
   isolation: isolate;
 }
-.agentic-table-frame [data-agentic-table-frozen="start"] {
-  position: sticky;
-  inset-inline-start: 0;
+.agentic-table-frame [data-agentic-table-frozen] {
   z-index: 1;
   background: var(--agentic-panel-background);
 }
+/* A selected grid cell positions its own outline. Pinning outranks that, and a pinned cell still contains the outline. */
+.agentic-table-frame [data-agentic-table-frozen][data-agentic-table-frozen][data-agentic-table-frozen][data-agentic-table-frozen] { position: sticky; }
+/* Row headings need no offset. createFrozenPanes sets one for each further pinned column and row. */
+.agentic-table-frame [data-agentic-table-frozen]:is([data-agentic-table-frozen="start"], [data-agentic-table-frozen="both"]) {
+  inset-inline-start: var(--agentic-table-frozen-inline, 0px);
+}
+.agentic-table-frame [data-agentic-table-frozen]:is([data-agentic-table-frozen="block"], [data-agentic-table-frozen="both"]) {
+  inset-block-start: var(--agentic-table-frozen-block, 0px);
+  z-index: 2;
+}
+.agentic-table-frame [data-agentic-table-frozen="both"][data-agentic-table-frozen] { z-index: 3; }
+/* A column edge that can be dragged or moved with the arrow keys. */
+.agentic-column-resize-handle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  inline-size: var(--agentic-control-padding-inline);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-end: var(--agentic-control-focus-width) solid transparent;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+.agentic-column-resize-handle:is(:hover, :focus-visible, [data-agentic-resizing]) {
+  border-inline-end-color: var(--agentic-control-selected-foreground);
+  outline: none;
+}
+@media (forced-colors: active) {
+  .agentic-column-resize-handle:is(:hover, :focus-visible, [data-agentic-resizing]) { border-inline-end-color: Highlight; }
+}
+/* Plain and grid cells line up with their column headings. A cell or row with a host class keeps its own layout. */
+:where(table[data-agentic-table-fit]) { border-collapse: collapse; }
+:where(table[data-agentic-table-fit] > tbody > tr > :is(td, th):is(:not([class]), [class="agentic-grid-cell"])) {
+  /* Padding gives the shared row height, so a dense table that sets its own padding stays dense. */
+  padding-block: calc((var(--agentic-row-height) - var(--agentic-line-height-body) - var(--agentic-control-border-width)) / 2);
+  padding-inline: var(--agentic-control-padding-inline); text-align: start; border-block-end: var(--agentic-panel-border);
+}
+:where(table[data-agentic-table-fit] > tbody > tr:not([class]):hover) { background: var(--agentic-control-hover-background); }
 /* Data views align their control strip and column headings with the main toolbar. */
 .agentic-table-toolbar,
 .agentic-table-column-header[scope="col"] {
@@ -266,3 +380,48 @@ table[data-agentic-table-fit="container"] {
   min-inline-size: var(--agentic-control-height-touch);
   min-block-size: var(--agentic-control-height-touch);
 }
+
+/* Card previews share the collection surface and retain a consistent frame height across orientations. */
+.agentic-collection-card-preview { min-inline-size: 0; overflow: hidden; }
+.agentic-collection-card-preview-body { padding: var(--agentic-control-padding-block); }
+.agentic-collection-card-preview-frame { display: block; overflow: hidden; }
+.agentic-collection-card-preview-frame[data-agentic-preview-aspect="16:9"] { aspect-ratio: 16 / 9; }
+.agentic-collection-card-preview-frame[data-agentic-preview-aspect="9:16"] {
+  aspect-ratio: 9 / 16;
+  inline-size: 56.25%;
+  margin-inline: auto;
+}
+
+/* Dashboard evidence: a metric, a labeled figure or table, and a note. */
+:is([data-dashboard-primitive="metric"], [data-dashboard-primitive="figure"], [data-dashboard-primitive="table"], [data-dashboard-primitive="note"]) {
+  display: grid; align-content: start; gap: var(--agentic-control-padding-block); min-inline-size: 0; margin: 0;
+  font: var(--agentic-font-size-body)/var(--agentic-line-height-body) var(--agentic-font-sans);
+  color: var(--agentic-base-dashboard-text-primary); overflow-wrap: anywhere;
+}
+[data-dashboard-part] { min-inline-size: 0; margin: 0; }
+:is([data-dashboard-part="label"], [data-dashboard-part="detail"], [data-dashboard-part="source"], [data-dashboard-part="axes"]) {
+  color: var(--agentic-base-dashboard-text-secondary);
+  font-size: var(--agentic-theme-text-xs, .75rem); line-height: var(--agentic-theme-text-xs-line, 1rem);
+}
+[data-dashboard-part="title"] { font-weight: 600; }
+[data-dashboard-part="value"] { font-size: 1.5rem; line-height: 2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+[data-dashboard-primitive="metric"][data-unknown] > [data-dashboard-part="value"] { color: var(--agentic-base-dashboard-text-secondary); font-weight: 400; }
+[data-dashboard-part="unit"] {
+  margin-inline-start: var(--agentic-control-padding-block); font-size: var(--agentic-font-size-body); font-weight: 400;
+  color: var(--agentic-base-dashboard-text-secondary);
+}
+[data-dashboard-part="axes"] { display: flex; flex-wrap: wrap; gap: 0 var(--agentic-dashboard-card-gap); }
+[data-dashboard-part="axes"] strong { font-weight: 500; color: var(--agentic-base-dashboard-text-primary); }
+[data-dashboard-primitive="note"] {
+  padding: var(--agentic-control-padding-inline); border-inline-start: 2px solid var(--agentic-base-dashboard-border);
+  background: var(--agentic-base-dashboard-panel-bg);
+}
+[data-dashboard-primitive="table"] td { font-variant-numeric: tabular-nums; }
+[data-dashboard-primitive="note"][data-accent="primary"] { border-inline-start-color: var(--agentic-dashboard-primary); }
+[data-dashboard-primitive="note"][data-accent="secondary"] { border-inline-start-color: var(--agentic-dashboard-secondary); }
+[data-dashboard-primitive="note"][data-accent="success"] { border-inline-start-color: var(--agentic-dashboard-success); }
+[data-dashboard-primitive="note"][data-accent="warning"] { border-inline-start-color: var(--agentic-dashboard-warning); }
+[data-dashboard-primitive="note"][data-accent="danger"] { border-inline-start-color: var(--agentic-dashboard-danger); }
+[data-dashboard-primitive="note"][data-accent="neutral"] { border-inline-start-color: var(--agentic-dashboard-neutral); }
+[data-dashboard-primitive="note"][data-accent="orange"] { border-inline-start-color: var(--agentic-dashboard-orange); }
+[data-dashboard-primitive="note"][data-accent="pink"] { border-inline-start-color: var(--agentic-dashboard-pink); }
