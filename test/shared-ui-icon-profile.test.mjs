@@ -95,11 +95,12 @@ test('KTV and icons render one semantic row with a visible named Type glyph', as
   assert.match(profileCss.toString(), /stroke-width: var\(--agentic-icon-stroke-width\)/)
   assert.match(profileCss.toString(), /\.agentic-icon-pill, \.agentic-icon-badge/)
   assert.match(html, /<dd[^>]*agentic-ktv-value[^>]*><input/)
-  const library = JSON.parse(fs.readFileSync(new URL('../packages/views-react/src/controls/icons.json', import.meta.url)))
+  const icons = fs.readFileSync(new URL('../packages/views-react/src/controls/icons.json', import.meta.url)), library = JSON.parse(icons)
   const iconPin = JSON.parse(fs.readFileSync(new URL('../packages/views-react/src/controls/icons.pin.json', import.meta.url)))
-  assert.equal(library.version, '1.7.0')
+  // The installed package decides the version, so an icon release needs no edit here.
+  assert.ok(icons.equals(fs.readFileSync(new URL('../node_modules/agentic-design-system/site/icons.json', import.meta.url))), 'Base keeps the icon library of its installed Design System')
   for (const name of ['X', 'Rocket', 'Minimize2', 'Maximize2']) assert.ok(library.icons[name], `missing shared icon: ${name}`)
-  assert.equal(createHash('sha256').update(fs.readFileSync(new URL('../packages/views-react/src/controls/icons.json', import.meta.url))).digest('hex'), iconPin.sha256)
+  assert.equal(createHash('sha256').update(icons).digest('hex'), iconPin.sha256)
 })
 
 test('dashboard checkboxes reuse the pinned responsive group layout', () => {

@@ -53,13 +53,18 @@
     },
     {
       "path": "packages/views-react/src/browser/index.ts",
-      "bytes": 547,
-      "sha256": "77aa164e8797b0c414c0ab9b33f6015b941de25808d6b196f23b3dd323e2b6ea"
+      "bytes": 593,
+      "sha256": "6d6d4ab20452fe79b6ef8083e50cca552a5aec6bdd62d7016b0afb6152fcba5d"
     },
     {
       "path": "packages/views-react/src/browser/mountBrowserView.ts",
       "bytes": 985,
       "sha256": "6cb3f7701026c5ec6de8f2863f9781295620b148cd0acd84d6f813e72fb03056"
+    },
+    {
+      "path": "packages/views-react/src/browser/reactRuntime.ts",
+      "bytes": 521,
+      "sha256": "2d2eea33a6de52ade88e8b64c6306823d577ed8be556dfc1e5ee575ab2a30fd5"
     },
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.css",
@@ -270,8 +275,8 @@
   "outputs": [
     {
       "path": "browser-data-view.js",
-      "bytes": 433248,
-      "sha256": "4236e991653795e31ef268c28734ea1551cb01fee46679f81a457fb60821e3e6"
+      "bytes": 433396,
+      "sha256": "09a2703d5088393c5822d2022633194f0856ed1d72a7995401576d469dede83c"
     },
     {
       "path": "dropdown-menus.js",
