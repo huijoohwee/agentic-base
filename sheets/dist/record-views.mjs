@@ -14,7 +14,7 @@ export function projectCells(cells, results) {
     });
 }
 
-function attachViewHost(host) {
+export function attachViewHost(host) {
   const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
   const css = document.createElement('link');
   css.rel = 'stylesheet'; css.href = new URL('./browser-data-view.css', import.meta.url).href;
@@ -29,7 +29,7 @@ function attachViewHost(host) {
     if (theme.matches) host.dataset.darkVariant = 'black'; else delete host.dataset.darkVariant;
   };
   applyTheme(); theme.addEventListener('change', applyTheme);
-  return { controls, content, references, ready };
+  return { controls, content, references, ready, destroy: () => theme.removeEventListener('change', applyTheme) };
 }
 
 export async function mountCellRecords(host, activate) {
@@ -86,12 +86,12 @@ export async function mountCellRecords(host, activate) {
   } };
 }
 
-export async function mountRelationalTableView(host, { onSelectRow } = {}) {
-  const { createRecordRelation, mountDataView, mountRecordViewToolbar } = await import('./browser-data-view.js');
+export async function mountRelationalTableView(host, { onSelectRow, onTable, arrange } = {}) {
+  const base = await import('./browser-data-view.js'), { createRecordRelation, mountDataView, mountRecordViewToolbar } = base;
   const { controls, content, references, ready } = attachViewHost(host);
   references.setAttribute('aria-label', 'Foreign-key record relations');
   await ready;
-  let layout = 'table', orientation = 'rows', current = null, allTables = {}, selectedId = null, viewInst, toolbar;
+  let layout = 'table', orientation = 'rows', current = null, allTables = {}, selectedId = null, viewInst, toolbar, month, monthOf;
   function formatCell(row, col, lookupMap) {
     const raw = row.values ? row.values[col.id] : row[col.id];
     if (col.kind === 'relation' && raw) {
@@ -103,6 +103,7 @@ export async function mountRelationalTableView(host, { onSelectRow } = {}) {
   function render() {
     references.replaceChildren();
     if (!current || !current.columns?.length) {
+      onTable?.(null);
       viewInst?.destroy(); viewInst = undefined;
       const tools = { label: 'Relational table views', layout, status: 'No relational table selected', actions: [], onLayoutChange(v) { layout = v; render(); } };
       if (toolbar) toolbar.update(tools); else toolbar = mountRecordViewToolbar(controls, tools);
@@ -120,8 +121,7 @@ export async function mountRelationalTableView(host, { onSelectRow } = {}) {
       id: c.id, name: c.name || c.id,
       kind: c.kind === 'select' || c.kind === 'status' || idx === 1 ? 'select' : 'text',
     }));
-    const groupCol = cols.find(c => c.kind === 'select')?.id ?? cols[0].id;
-    const rows = (current.rows ?? []).map((r, idx) => {
+    const all = (current.rows ?? []).map((r, idx) => {
       const id = String(r.id ?? r.values?.[current.primaryKey || 'id'] ?? idx + 1);
       sources.add(id);
       for (const c of current.columns) {
@@ -133,15 +133,23 @@ export async function mountRelationalTableView(host, { onSelectRow } = {}) {
       }
       return { id, cells: current.columns.map(c => formatCell(r, c, lookupMap).replaceAll('\u0000', '␀')) };
     });
-    if (!selectedId && rows.length) selectedId = rows[0].id;
+    const table = { id: current.id, name: current.name || 'Relational table', columns: cols, rows: all };
+    const { rows, boardColumn, calendar } = arrange?.(table, current.view, base) ?? { rows: all };
+    // A table without dates cannot be a calendar, and each calendar opens on its own month.
+    const shown = layout === 'calendar' && !calendar ? 'table' : layout, monthKey = `${current.id}:${calendar?.startColumnId}`;
+    if (calendar && monthOf !== monthKey) { monthOf = monthKey; month = calendar.month; }
+    const groupCol = boardColumn || (cols.find(c => c.kind === 'select')?.id ?? cols[0].id);
+    onTable?.(all.length ? { ...table, rows, hasDates: Boolean(calendar) } : null);
+    if (!rows.some(row => row.id === selectedId)) selectedId = rows[0]?.id ?? null;
     const relation = createRecordRelation({ sources, targets, links });
-    const tools = { label: current.name || 'Relational table', layout, status: `${rows.length} record(s) · ${cols.length} fields`, actions: [], onLayoutChange(v) { layout = v; render(); } };
+    const tools = { label: current.name || 'Relational table', layout: shown, layouts: ['table', 'multiDimensional', 'kanban', ...(calendar ? ['calendar'] : [])], status: `${rows.length === all.length ? all.length : `${rows.length} of ${all.length}`} record(s) · ${cols.length} fields`, actions: [], onLayoutChange(v) { layout = v; render(); } };
     if (toolbar) toolbar.update(tools); else toolbar = mountRecordViewToolbar(controls, tools);
     if (!rows.length) { viewInst?.destroy(); viewInst = undefined; return; }
-    const spec = { columns: cols, rows, layout, selectedRowId: selectedId, ariaLabel: current.name || 'Relational table',
+    const spec = { columns: cols, rows, layout: shown, selectedRowId: selectedId, ariaLabel: current.name || 'Relational table',
       onActivateRow(id) { selectedId = id; onSelectRow?.(id); render(); },
-      ...(layout === 'kanban' ? { groupByColumnId: groupCol } : {}),
-      ...(layout === 'multiDimensional' ? { orientation, onOrientationChange(v) { orientation = v; render(); } } : {}) };
+      ...(shown === 'kanban' ? { groupByColumnId: groupCol } : {}),
+      ...(shown === 'calendar' ? { calendar: { ...calendar, month, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, onCalendarChange(next) { month = next.month; render(); } } : {}),
+      ...(shown === 'multiDimensional' ? { orientation, onOrientationChange(v) { orientation = v; render(); } } : {}) };
     if (viewInst) viewInst.update(spec); else viewInst = mountDataView(content, spec);
     if (selectedId && sources.has(selectedId)) {
       const linked = relation.from(selectedId).map(e => e.target);
@@ -154,6 +162,7 @@ export async function mountRelationalTableView(host, { onSelectRow } = {}) {
   }
   return {
     setLayout(next) { layout = next; render(); },
+    refresh: render,
     update(tableDef, tablesById = {}) { current = tableDef; allTables = tablesById; selectedId = null; render(); },
   };
 }
