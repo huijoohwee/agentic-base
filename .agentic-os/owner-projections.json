@@ -2,31 +2,31 @@
   "packages/views-react/src/browser/base-profile.css": {
     "owner": "agentic-design-system",
     "source": "site/vendor/base-profile.css",
-    "pin": "a9a812507f1e4ab6ed6668071f869a60a069d6c4"
+    "pin": "5629ae1fa35774ee9b795378a8c9a7308b2107c9"
   },
   "packages/views-react/src/browser/shared-ui-profile.css": {
     "owner": "agentic-design-system",
     "source": "site/vendor/shared-ui-profile.css",
-    "pin": "a9a812507f1e4ab6ed6668071f869a60a069d6c4"
+    "pin": "5629ae1fa35774ee9b795378a8c9a7308b2107c9"
   },
   "packages/views-react/src/controls/icons.json": {
     "owner": "agentic-design-system",
     "source": "site/icons.json",
-    "pin": "a9a812507f1e4ab6ed6668071f869a60a069d6c4"
+    "pin": "5629ae1fa35774ee9b795378a8c9a7308b2107c9"
   },
   "packages/views-react/src/controls/toolbar-icons.js": {
     "owner": "agentic-design-system",
     "source": "site/toolbar-icons.js",
-    "pin": "a9a812507f1e4ab6ed6668071f869a60a069d6c4"
+    "pin": "5629ae1fa35774ee9b795378a8c9a7308b2107c9"
   },
   "packages/views-react/src/controls/toolbar.css": {
     "owner": "agentic-design-system",
     "source": "site/toolbar.css",
-    "pin": "a9a812507f1e4ab6ed6668071f869a60a069d6c4"
+    "pin": "5629ae1fa35774ee9b795378a8c9a7308b2107c9"
   },
   "packages/views-react/src/panels/floatingPanelShell.css": {
     "owner": "agentic-design-system",
     "source": "site/floating-panel.css",
-    "pin": "a9a812507f1e4ab6ed6668071f869a60a069d6c4"
+    "pin": "5629ae1fa35774ee9b795378a8c9a7308b2107c9"
   }
 }
