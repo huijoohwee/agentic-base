@@ -31,6 +31,8 @@ const centralBaseCss = new URL('./base-profile.css', import.meta.resolve('agenti
 if (!baseProfile.css.equals(fs.readFileSync(centralBaseCss))) {
   throw new Error('Base theme projection must match the pinned Design System package.')
 }
+// The shared viewer entry also offers these, and a bundler keeps the styles of components that nobody uses.
+const unusedComponents = /agentic-design-system[/\\]packages[/\\]react-viewer[/\\]src[/\\](?:review-bar|slide-bar)\.tsx$/
 const built = await build({
   absWorkingDir: root,
   entryPoints: [`${sourceRoot}/browser/index.ts`],
@@ -44,6 +46,11 @@ const built = await build({
   // The consumer profile is already pinned and embedded below. Keep the chart's hover CSS.
   plugins: [{ name: 'existing-shared-profile', setup(plugin) {
     plugin.onLoad({ filter: /agentic-design-system[/\\]site[/\\]vendor[/\\]shared-ui-profile\.css$/ }, () => ({ contents: '', loader: 'css' }))
+  } }, { name: 'unused-shared-components', setup(plugin) {
+    plugin.onResolve({ filter: /^\.\/(?:review-bar|slide-bar)$/ }, async ({ path: target, importer, resolveDir, kind, pluginData }) => pluginData === 'resolved' ? undefined
+      : { ...await plugin.resolve(target, { importer, resolveDir, kind, pluginData: 'resolved' }), sideEffects: false })
+    plugin.onResolve({ filter: /\.css$/ }, ({ path: target, importer }) => unusedComponents.test(importer) ? { path: target, namespace: 'unused-style' } : undefined)
+    plugin.onLoad({ filter: /./, namespace: 'unused-style' }, () => ({ contents: '', loader: 'css' }))
   } }],
   minify: true,
   alias: {
@@ -60,6 +67,8 @@ const css = built.outputFiles.find(file => file.path.endsWith('.css'))
 if (!js || !css || built.outputFiles.length !== 2) throw new Error('Expected dashboard JavaScript and hover CSS.')
 const outputMetadata = Object.values(built.metafile.outputs).find(output => output.entryPoint === `${sourceRoot}/browser/index.ts`)
 if (!outputMetadata || outputMetadata.imports.length) throw new Error('Browser artifact must contain no external imports.')
+const styled = Object.entries(outputMetadata.inputs).find(([file, input]) => unusedComponents.test(file) && input.bytesInOutput > 0)
+if (styled) throw new Error(`${styled[0]} is used now, so its styles belong in the data view.`)
 const dropdown = await build({ absWorkingDir: root, entryPoints: [fileURLToPath(import.meta.resolve('agentic-design-system/dropdown/native'))], bundle: true, write: false, format: 'esm', platform: 'browser', target: 'es2022', minify: true, metafile: true })
 if (dropdown.outputFiles.length !== 1 || Object.values(dropdown.metafile.outputs).some(output => output.imports.length)) throw new Error('Dropdown browser artifact must be self-contained.')
 const inputRows = [...Object.keys(built.metafile.inputs), ...Object.keys(dropdown.metafile.inputs)]
