@@ -2,6 +2,8 @@
 
 One portable, headless contract for explicitly base-owned records and deterministic Table, Multi-dimensional Table, Kanban, and Calendar projections. The first adapter stores data in the current browser origin with IndexedDB. The core has no runtime dependencies and makes no network requests.
 
+agentic-base is the records part of **Agentic Office**, with [agentic-graph](https://github.com/huijoohwee/agentic-graph) for documents and slides and [agentic-sheets](https://github.com/huijoohwee/agentic-sheets) for workbooks. It also works on its own.
+
 ## Linked records
 
 Import `createRecordRelation` and `createRecordLinkCodec` from `@agentic-base/views-react/record-links` in a headless service or from the offline browser data-view bundle in a UI. The headless import installs without UI peers. Hosts using the React source entries supply React, React DOM, Lucide and Agentic Design System. The host supplies two collections of stable string IDs and one list of directed links. Both lookups return the same immutable edges in declaration order. IDs belong to their respective collections. An optional label preserves a source spelling or describes the link.
