@@ -92,6 +92,14 @@ const server = createServer(async (request, response) => {
     response.writeHead(405, { allow: 'GET, HEAD' }).end();
     return;
   }
+  // The Sheets page and its offline worker read this file. The release publishes it outside its file
+  // inventory, so the embedded copy cannot hold it and the server derives it from that inventory.
+  if (request.url === '/agentic-sheets/artifact-digest.json') {
+    const { artifactDigest } = JSON.parse(await readFile(resolve(root, 'sheets/dist/artifact-manifest.json')));
+    response.writeHead(200, { ...revisionHeaders, 'cache-control': 'no-store', 'content-type': mimeTypes.get('.json'), 'x-content-type-options': 'nosniff' });
+    response.end(request.method === 'HEAD' ? undefined : JSON.stringify({ artifactDigest }) + '\n');
+    return;
+  }
   let path;
   try {
     const pathname = new URL(request.url, 'http://localhost').pathname;

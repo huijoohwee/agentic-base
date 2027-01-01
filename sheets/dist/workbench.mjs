@@ -1,14 +1,16 @@
-import { addressOf, coordinate, inputOf, textOnFill } from './schema.mjs';
+import { STARTER_GRID, addressOf, coordinate, inputOf, textOnFill } from './schema.mjs';
 import { listFunctions } from './core.mjs';
 import { OFFICE_CONTRACT, OFFICE_LIMITS, evaluateOfficeWorkbook, inspectOfficeFormulaDraft, listOfficeFunctions, parseA1Range, parseOfficeCell, summarizeSelectionRange } from './formula-engine.mjs';
-import { CHART_KINDS, COLUMN_WIDTH, bindLiveTokens, chartSeries, createOfficeWorkbook, createRichSampleOfficeWorkbook, evaluateSheetView, formatCellValue, upgradeV1ToOffice, tableFromRange } from './workbook-model.mjs';
+import { COLUMN_WIDTH, columnsToFit, chartSeries, createOfficeWorkbook, createRichSampleOfficeWorkbook, evaluateSheetView, formatCellValue, upgradeV1ToOffice, tableFromRange } from './workbook-model.mjs';
 import { createWorkbookFacade } from './facade.mjs';
-import { openArchive, CSV_MIME, DOCX_MIME, XLSX_MIME, exportDocumentDocx, exportSheetCsv, exportWorkbookXlsx, importSheetCsv, importWorkbookXlsx } from './exchange.mjs';
+import { openArchive, CSV_MIME, XLSX_MIME, exportSheetCsv, exportWorkbookXlsx, importSheetCsv, importWorkbookXlsx } from './exchange.mjs';
 import { mountRelationalTableView } from './record-views.mjs';
 import { createSheetCharts } from './sheet-charts.mjs';
 import { createTableSummary } from './table-summary.mjs';
 import { createTableArrangement } from './table-view.mjs';
 import { createGridPanes } from './grid-panes.mjs';
+import { showStyle } from './grid-tools.mjs';
+import { bindContextMenu } from './command-menu.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
@@ -41,60 +43,17 @@ export function buildSparklineSvg(values, kind = 'line') {
   return svg;
 }
 
-function extractHeadings(markdown) {
-  const out = []; let inFence = false;
-  String(markdown || '').split('\n').forEach((line, idx) => {
-    if (/^(?:```|~~~)/.test(line.trim())) inFence = !inFence;
-    else if (!inFence) { const m = /^(#{1,6})\s+(.+?)\s*$/.exec(line); if (m) out.push({ level: m[1].length, text: m[2], slug: `doc-h-${idx}` }); }
-  });
-  return out;
-}
-
-function renderMarkdownDom(host, markdown) {
-  host.replaceChildren();
-  let list = null, tableRows = [], inFence = false, codeBuf = [];
-  const flushList = () => { if (list) { host.append(list); list = null; } };
-  const flushTable = () => {
-    if (!tableRows.length) return;
-    const wrap = el('div', 'agentic-table-frame'), tbl = el('table'), tbody = el('tbody'); tbl.dataset.agenticTableFit = 'container';
-    tableRows.forEach((cells, rIdx) => { if (rIdx !== 1 || !cells.every(c => /^:?-{2,}:?$/.test(c))) { const tr = el('tr'); cells.forEach(c => tr.append(el(rIdx === 0 ? 'th' : 'td', rIdx === 0 ? 'agentic-table-column-header' : '', c))); tbody.append(tr); } });
-    tbl.append(tbody); wrap.append(tbl); host.append(wrap); tableRows = [];
-  };
-  const appendInline = (parent, text) => {
-    for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g)) {
-      if (part.startsWith('**') && part.endsWith('**')) parent.append(el('strong', '', part.slice(2, -2)));
-      else if (part.startsWith('`') && part.endsWith('`')) parent.append(el('code', 'agentic-icon-badge', part.slice(1, -1)));
-      else if (part.startsWith('*') && part.endsWith('*')) parent.append(el('em', '', part.slice(1, -1)));
-      else if (part) parent.append(part);
-    }
-  };
-  String(markdown || '').split('\n').forEach((raw, idx) => {
-    const line = raw.trimEnd(), trimmed = line.trim();
-    if (/^(?:```|~~~)/.test(trimmed)) { flushList(); flushTable(); if (inFence) { const pre = el('pre', 'agentic-dashboard-card'); pre.append(el('code', '', codeBuf.join('\n'))); host.append(pre); codeBuf = []; inFence = false; } else inFence = true; return; }
-    if (inFence) { codeBuf.push(raw); return; }
-    if (trimmed.startsWith('|') && trimmed.endsWith('|')) { flushList(); tableRows.push(trimmed.slice(1, -1).split('|').map(s => s.trim())); return; }
-    flushTable(); if (!trimmed) { flushList(); return; }
-    const hm = /^(#{1,6})\s+(.+?)\s*$/.exec(line), lm = !hm && /^[-*+]\s+(.+)$/.exec(trimmed);
-    if (hm) { flushList(); const h = el(`h${Math.min(6, hm[1].length)}`, 'agentic-panel-section-title'); h.id = `doc-h-${idx}`; appendInline(h, hm[2]); host.append(h); }
-    else if (lm) { list ??= el('ul', 'agentic-collection'); const li = el('li', 'agentic-collection-item'); li.dataset.layout = 'list'; appendInline(li, lm[1]); list.append(li); }
-    else { flushList(); const p = el('p'); p.dataset.dashboardPrimitive = 'text'; appendInline(p, line); host.append(p); }
-  });
-  flushList(); flushTable();
-}
-
-export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Workbook, onBeforeEnterOffice, onOfficeChanged, onError, insertIntoEditor, fill, clear }) {
-  let officeBook = null, evalCache = null, syncingFacade = false, facadeSnap = null, sheetView = null, rangeMarks = new Set(), charts = null;
-  let activeTableId = null, activeDocId = null, activeDeckId = null, activeSlideIdx = 0, relView = null, relViewLoading = null, slideTools = null, slidesLoading = null;
+export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Workbook, onBeforeEnterOffice, onOfficeChanged, onError, onSheetDrawn, onSelectionDrawn, insertIntoEditor, runCommand }) {
+  let officeBook = null, evalCache = null, lastError = null, refreshComments = () => {}, syncingFacade = false, facadeSnap = null, sheetView = null, rangeMarks = new Set(), charts = null;
+  let activeTableId = null, documentPanel = null, documentsLoading = null, activeDeckId = null, activeSlideIdx = 0, relView = null, relViewLoading = null, slideTools = null, slidesLoading = null;
   const facade = createWorkbookFacade(createOfficeWorkbook({ name: 'Agentic Office Workbook' }), {
     layoutPresentation: (deck, book) => slideTools?.layoutPresentation(deck, book),
     onChange(nextBook) { facadeSnap = nextBook; if (!syncingFacade && officeBook) { officeBook = nextBook; evalCache = evaluateOfficeWorkbook(officeBook); onOfficeChanged(); } },
   });
   globalThis.__agenticSheetsFacade = facade;
-  try {
-    const mc = globalThis.navigator?.modelContext ?? globalThis.document?.modelContext, tools = facade.OFFICE_TOOLS ?? [];
-    if (mc && typeof mc.registerTool === 'function') for (const t of tools) mc.registerTool({ name: t.name, description: t.description, inputSchema: t.inputSchema, execute: args => facade.invokeTool(t.name, args) });
-    else if (mc && typeof mc.provideContext === 'function') mc.provideContext({ tools: tools.map(t => ({ ...t, execute: args => facade.invokeTool(t.name, args) })) });
-  } catch { /* Optional WebMCP registration */ }
+  let stopReview;
+  facade.onCommandExecuted(() => stopReview?.());
+  globalThis.addEventListener?.('pagehide', () => stopReview?.());
 
   function setOfficeWorkbook(next, selAddr = null, selEnd = null) {
     onBeforeEnterOffice?.();
@@ -102,19 +61,21 @@ export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Work
     const nextBook = officeBook && !next.undoStack?.length ? { ...next, undoStack: [...officeBook.undoStack.slice(-63), facade.getActiveWorkbook().save()], redoStack: [] } : next;
     syncingFacade = true; try { facade.createWorkbook(nextBook); officeBook = facadeSnap || nextBook; } finally { syncingFacade = false; }
     evalCache = evaluateOfficeWorkbook(officeBook);
-    activeTableId = Object.keys(officeBook.tables || {})[0] ?? null; activeDocId = Object.keys(officeBook.documents || {})[0] ?? null;
+    activeTableId = Object.keys(officeBook.tables || {})[0] ?? null;
     activeDeckId = Object.keys(officeBook.presentations || {})[0] ?? null; activeSlideIdx = 0;
     onOfficeChanged();
     if (selAddr) setSelection(selAddr, selEnd || selAddr, false);
   }
-  const ensureOffice = () => { if (!officeBook) { const v1 = getV1Workbook(); setOfficeWorkbook(v1 ? upgradeV1ToOffice(v1) : createOfficeWorkbook({ name: 'Office workbook' })); } return officeBook; };
+  /** A small v1 sheet gets the usual grid once it becomes an office worksheet. */
+  const roomy = book => { for (const sheet of Object.values(book.sheets)) { sheet.rows = Math.max(sheet.rows, STARTER_GRID.rows); sheet.columns = Math.max(sheet.columns, STARTER_GRID.columns); } return book; };
+  const ensureOffice = () => { if (!officeBook) { const v1 = getV1Workbook(); setOfficeWorkbook(v1 ? roomy(upgradeV1ToOffice(v1)) : createOfficeWorkbook({ name: 'Office workbook' })); } return officeBook; };
   function dispatch(cmd) {
     try {
       ensureOffice(); syncingFacade = true; let res;
       try { res = facade.executeCommand(cmd); officeBook = facadeSnap || res; } finally { syncingFacade = false; }
       if (res?.cancelled) return false;
-      evalCache = evaluateOfficeWorkbook(officeBook); onOfficeChanged(cmd.type); return true;
-    } catch (err) { onError(err); return false; }
+      lastError = null; evalCache = evaluateOfficeWorkbook(officeBook); onOfficeChanged(cmd.type); return true;
+    } catch (err) { lastError = err; onError(err); return false; }
   }
 
   // 1. Functions catalog (one canonical list, with Office evaluator metadata)
@@ -154,117 +115,52 @@ export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Work
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); $(e.shiftKey ? 'redo-action' : 'undo-action').click(); }
     else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); $('redo-action').click(); }
   });
-  $('sheet-select').addEventListener('change', e => {
-    if (!officeBook?.sheets[e.target.value]) return;
-    if (dispatch({ type: 'setActiveSheet', sheetId: e.target.value })) setSelection('A1', 'A1', false);
-  });
-  $('add-sheet').addEventListener('click', () => { const b = ensureOffice(); dispatch({ type: 'addSheet', name: $('sheet-name-input').value.trim() || `Sheet ${b.sheetOrder.length + 1}` }); });
-  $('duplicate-sheet').addEventListener('click', () => { const b = ensureOffice(); dispatch({ type: 'duplicateSheet', sheetId: b.activeSheetId }); });
-  $('rename-sheet').addEventListener('click', () => {
-    const name = $('sheet-name-input').value.trim(); if (!name) return onError('Enter a worksheet name first.');
-    const b = ensureOffice(); dispatch({ type: 'renameSheet', sheetId: b.activeSheetId, name });
-  });
-  $('toggle-freeze').addEventListener('click', () => {
-    const b = ensureOffice(), sh = b.sheets[b.activeSheetId], pos = coordinate(getSelection().selected, sh);
-    const has = (sh.freezeRows || 0) > 0 || (sh.freezeColumns || 0) > 0;
-    dispatch({ type: 'setFreeze', sheetId: sh.sheetId, freezeRows: has ? 0 : Math.max(1, pos.row), freezeColumns: has ? 0 : pos.column });
-  });
-  $('defined-name-select').addEventListener('change', e => {
-    const target = officeBook?.namedRanges?.[e.target.value]; if (!target) return;
-    if (target.sheetId && officeBook.sheets[target.sheetId] && target.sheetId !== officeBook.activeSheetId) dispatch({ type: 'setActiveSheet', sheetId: target.sheetId });
-    const r = parseA1Range(target.range, officeBook.sheets[officeBook.activeSheetId]);
-    if (r) setSelection(r.start, r.end, true);
-  });
-  $('define-name-btn').addEventListener('click', () => {
-    const raw = $('defined-name-input').value.trim();
-    if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(raw)) return onError('Defined name must start with a letter or underscore.');
-    const b = ensureOffice(), { selected, rangeEnd } = getSelection();
-    if (dispatch({ type: 'setNamedRange', name: raw, sheetId: b.activeSheetId, range: selected === rangeEnd ? selected : `${selected}:${rangeEnd}` })) $('defined-name-input').value = '';
-  });
+  $('add-sheet').addEventListener('click', () => { ensureOffice(); dispatch({ type: 'addSheet' }); });
 
   // 3. Multi-modal studio tabs
-  const fmtRefs = {}, docRefs = {}, slideRefs = {}, tblRefs = {};
+  const slideRefs = {}, tblRefs = {};
   const rangeNotation = () => { const { selected, rangeEnd } = getSelection(); const r = selected !== rangeEnd && parseA1Range(`${selected}:${rangeEnd}`); return r ? `${r.start}:${r.end}` : selected; };
 
-  (function buildFormatStudio() {
-    const head = el('header', 'agentic-panel-tab-header'), body = el('div', 'agentic-panel-tab-body');
-    head.append(el('h2', 'agentic-panel-section-title', 'Format, Rules & Exchange'));
-    const numSel = selEl([['general', 'General'], ['currency', 'Currency ($#,##0.00)'], ['percent', 'Percent (0.0%)'], ['integer', 'Integer (#,##0)'], ['decimal2', 'Decimal (0.00)'], ['date', 'ISO Date']], 'Number format');
-    numSel.addEventListener('change', () => dispatch({ type: 'setNumberFormat', sheetId: ensureOffice().activeSheetId, range: rangeNotation(), numfmt: numSel.value }));
-    const alignSel = selEl([['start', 'Align start'], ['center', 'Align center'], ['end', 'Align end']], 'Horizontal alignment');
-    alignSel.addEventListener('change', () => dispatch({ type: 'setStyle', sheetId: ensureOffice().activeSheetId, range: rangeNotation(), style: { align: alignSel.value } }));
-    const styleBtns = el('div', 'agentic-dashboard-actions');
-    for (const [k, l] of [['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underline'], ['strike', 'Strike'], ['wrap', 'Wrap']]) {
-      styleBtns.append(ctrlBtn(l, () => { const b = ensureOffice(), sh = b.sheets[b.activeSheetId]; dispatch({ type: 'setStyle', sheetId: sh.sheetId, range: rangeNotation(), style: { [k]: !sh.styles?.[getSelection().selected]?.[k] } }); }));
+  /** Open a file from another app in place of this workbook. Undo brings the old one back. */
+  const filePicker = el('input'); filePicker.type = 'file'; filePicker.hidden = true; filePicker.accept = `.xlsx,.csv,${CSV_MIME},${XLSX_MIME}`; filePicker.id = 'workbook-file'; filePicker.setAttribute('aria-label', 'Open XLSX or CSV'); $('workbook-actions').append(filePicker);
+  $('open-file').addEventListener('click', () => filePicker.click());
+  filePicker.addEventListener('change', async () => {
+    const f = filePicker.files?.[0]; if (!f) return;
+    try {
+      let skipped = 0, dropped = []; const onSkipped = count => { skipped = count; }, onDropped = list => { dropped = list; };
+      if (f.name.toLowerCase().endsWith('.csv')) setOfficeWorkbook(importSheetCsv(await f.text(), { workbook: officeBook, sheetName: f.name.replace(/\.csv$/i, ''), onSkipped }), 'A1', 'A1');
+      else setOfficeWorkbook(importWorkbookXlsx(await openArchive(new Uint8Array(await f.arrayBuffer())), { name: f.name.replace(/\.xlsx$/i, ''), onSkipped, onDropped }), 'A1', 'A1');
+      onError([skipped && `${skipped} cells past ${OFFICE_LIMITS.rows} rows or ${OFFICE_LIMITS.columns} columns were not imported.`, dropped.length && `Not kept from this file: ${dropped.join(', ')}.`].filter(Boolean).join(' ') || null);
+    } catch (err) { onError(err); } finally { filePicker.value = ''; }
+  });
+  $('save-xlsx').addEventListener('click', () => { const b = ensureOffice(); let dropped = []; downloadBlob(exportWorkbookXlsx(b, { onDropped: list => { dropped = list; } }), `${slugify(b.name)}.xlsx`, XLSX_MIME); onError(dropped.length ? `Not in the .xlsx file: ${dropped.join(', ')}. Save the workbook itself to keep them.` : null); });
+  $('save-csv').addEventListener('click', () => { const b = ensureOffice(); downloadBlob(exportSheetCsv(b, b.activeSheetId), `${slugify(b.sheets[b.activeSheetId].name)}.csv`, CSV_MIME); });
+
+  (function buildCommentsAndSharing() {
+    const list = el('ul', 'agentic-collection'), ioBtns = el('div', 'agentic-dashboard-actions'); list.dataset.layout = 'list';
+    const mc = globalThis.navigator?.modelContext ?? globalThis.document?.modelContext;
+    if (typeof mc?.registerTool === 'function' && typeof AbortController === 'function') {
+      const label = 'Share selected values and formulas for read-only review';
+      const toggle = ctrlBtn(label, () => {
+        if (stopReview) { stopReview(); return; }
+        const access = new AbortController();
+        try {
+          const b = ensureOffice(), { workbookId, revision, activeSheetId: sheetId } = b, range = rangeNotation();
+          const review = facade.openReview({ workbookId, revision, sheetId, range });
+          stopReview = () => {
+            review.revoke();
+            stopReview = undefined;
+            toggle.textContent = label;
+            access.abort();
+          };
+          for (const tool of review.tools) mc.registerTool(tool, { signal: access.signal });
+          toggle.textContent = 'Stop sharing ' + b.sheets[sheetId].name + '!' + range + ' · revision ' + revision;
+        } catch (err) { stopReview?.(); onError(err); }
+      });
+      ioBtns.append(toggle);
     }
-    styleBtns.append(
-      ctrlBtn('Merge', () => dispatch({ type: 'mergeRange', sheetId: ensureOffice().activeSheetId, range: rangeNotation() })),
-      ctrlBtn('Unmerge', () => dispatch({ type: 'unmergeRange', sheetId: ensureOffice().activeSheetId, range: rangeNotation() })),
-      ctrlBtn('Freeze cell', () => $('toggle-freeze').click()),
-    );
-    const onSheet = (type, extra = {}) => dispatch({ type, sheetId: ensureOffice().activeSheetId, ...extra });
-    const span = axis => { const r = parseA1Range(rangeNotation()); return axis === 'row' ? { index: r.startRow, count: r.endRow - r.startRow + 1 } : { index: r.startCol, count: r.endCol - r.startCol + 1 }; };
-    const cellBtns = el('div', 'agentic-dashboard-actions'), lineBtns = el('div', 'agentic-dashboard-actions'), widthBtns = el('div', 'agentic-dashboard-actions'), widthIn = inpEl(`${COLUMN_WIDTH.min}–${COLUMN_WIDTH.max} px`, 'Column width in pixels');
-    widthIn.type = 'number'; widthIn.min = COLUMN_WIDTH.min; widthIn.max = COLUMN_WIDTH.max;
-    cellBtns.append(ctrlBtn('Fill down', () => fill('down')), ctrlBtn('Fill right', () => fill('right')), ctrlBtn('Continue series down', () => fill('down', true)), ctrlBtn('Clear contents', () => clear()));
-    lineBtns.append(
-      ctrlBtn('Insert rows above', () => onSheet('insertRows', span('row'))), ctrlBtn('Insert rows below', () => { const { index, count } = span('row'); onSheet('insertRows', { index: index + count, count }); }), ctrlBtn('Delete rows', () => onSheet('deleteRows', span('row'))),
-      ctrlBtn('Insert columns left', () => onSheet('insertColumns', span('col'))), ctrlBtn('Insert columns right', () => { const { index, count } = span('col'); onSheet('insertColumns', { index: index + count, count }); }), ctrlBtn('Delete columns', () => onSheet('deleteColumns', span('col'))),
-    );
-    widthBtns.append(widthIn, ctrlBtn('Set width', () => { if (widthIn.value) onSheet('setColumnWidth', { range: rangeNotation(), width: Number(widthIn.value) }); }), ctrlBtn('Reset width', () => onSheet('setColumnWidth', { range: rangeNotation(), width: null })));
-    const chartKind = selEl(CHART_KINDS.map(kind => [kind, `${kind[0].toUpperCase()}${kind.slice(1)} chart`]), 'New chart type'), chartTitle = inpEl('Chart title (optional)', 'Chart title');
-    const chartBtn = ctrlBtn('Insert chart from selection', () => { if (onSheet('upsertChart', { chart: { kind: chartKind.value, title: chartTitle.value.trim(), range: rangeNotation() } })) { chartTitle.value = ''; $('sheet-charts').lastElementChild?.scrollIntoView({ block: 'nearest' }); } });
-    const filterOp = selEl(['contains', 'eq', 'gt', 'lt', 'notEmpty'], 'Filter operator'), filterVal = inpEl('Filter value…', 'Filter value'), sortBtns = el('div', 'agentic-dashboard-actions');
-    sortBtns.append(
-      ctrlBtn('Sort A→Z', () => dispatch({ type: 'sortRange', sheetId: ensureOffice().activeSheetId, column: coordinate(getSelection().selected).column, direction: 'asc', hasHeader: true })),
-      ctrlBtn('Sort Z→A', () => dispatch({ type: 'sortRange', sheetId: ensureOffice().activeSheetId, column: coordinate(getSelection().selected).column, direction: 'desc', hasHeader: true })),
-      ctrlBtn('Apply filter', () => { const b = ensureOffice(), sh = b.sheets[b.activeSheetId], col = coordinate(getSelection().selected).column; dispatch({ type: 'setFilter', sheetId: sh.sheetId, range: `A1:${addressOf(sh.rows - 1, sh.columns - 1)}`, predicates: { [col]: { op: filterOp.value, value: filterVal.value } } }); }),
-      ctrlBtn('Clear filter', () => dispatch({ type: 'setFilter', sheetId: ensureOffice().activeSheetId, range: null })),
-    );
-    const valKind = selEl(['oneOf', 'numberRange', 'required', 'textLength'], 'Validation type'), valParam = inpEl('Values (a,b,c) or min..max', 'Validation parameter');
-    const cfOp = selEl(['greaterThan', 'lessThan', 'containsText', 'dataBar'], 'Conditional operator'), cfVal = inpEl('Threshold…', 'Conditional threshold'), cfTone = selEl(['positive', 'warning', 'critical', 'accent'], 'Conditional tone');
-    const ruleBtns = el('div', 'agentic-dashboard-actions');
-    ruleBtns.append(
-      ctrlBtn('Set validation', () => {
-        const p = valParam.value.trim(), rule = valKind.value === 'oneOf' ? { kind: 'oneOf', values: p.split(',').map(s => s.trim()).filter(Boolean) }
-          : valKind.value === 'numberRange' ? { kind: 'numberRange', min: Number(p.split('..')[0] || 0), max: Number(p.split('..')[1] || 1000) }
-          : valKind.value === 'textLength' ? { kind: 'textLength', maxLength: Number(p || 80) } : { kind: 'required' };
-        dispatch({ type: 'setValidation', sheetId: ensureOffice().activeSheetId, range: rangeNotation(), rule });
-      }),
-      ctrlBtn('Add conditional rule', () => {
-        const raw = cfVal.value.trim(), value = raw !== '' && !Number.isNaN(Number(raw)) ? Number(raw) : raw;
-        dispatch({ type: 'addConditionalRule', sheetId: ensureOffice().activeSheetId, rule: { id: `cf-${Date.now()}`, range: rangeNotation(), kind: cfOp.value, value, tone: cfTone.value } });
-      }),
-    );
-    fmtRefs.ruleSummary = el('p', 'agentic-dashboard-observation', 'No active sheet rules.');
-    const findQ = inpEl('Find text…', 'Find in sheet'), repV = inpEl('Replace with…', 'Replace in sheet'), findOut = el('output', 'agentic-dashboard-observation', '');
-    const cmtIn = inpEl('Comment on selected cell…', 'Cell comment');
-    fmtRefs.cmtList = el('ul', 'agentic-collection'); fmtRefs.cmtList.dataset.layout = 'list';
-    const ioBtns = el('div', 'agentic-dashboard-actions'), ioFile = el('input', 'agentic-form-control');
-    ioFile.type = 'file'; ioFile.accept = `.xlsx,.csv,${CSV_MIME},${XLSX_MIME}`; ioFile.setAttribute('aria-label', 'Import XLSX or CSV');
-    ioFile.addEventListener('change', async e => {
-      const f = e.target.files?.[0]; if (!f) return;
-      try {
-        let skipped = 0, dropped = []; const onSkipped = count => { skipped = count; }, onDropped = list => { dropped = list; };
-        if (f.name.toLowerCase().endsWith('.csv')) setOfficeWorkbook(importSheetCsv(await f.text(), { workbook: officeBook, sheetName: f.name.replace(/\.csv$/i, ''), onSkipped }), 'A1', 'A1');
-        else setOfficeWorkbook(importWorkbookXlsx(await openArchive(new Uint8Array(await f.arrayBuffer())), { name: f.name.replace(/\.xlsx$/i, ''), onSkipped, onDropped }), 'A1', 'A1');
-        onError([skipped && `${skipped} cells past ${OFFICE_LIMITS.rows} rows or ${OFFICE_LIMITS.columns} columns were not imported.`, dropped.length && `Not kept from this file: ${dropped.join(', ')}.`].filter(Boolean).join(' ') || null);
-      } catch (err) { onError(err); }
-    });
-    ioBtns.append(
-      ctrlBtn('Export .xlsx', () => { const b = ensureOffice(); let dropped = []; downloadBlob(exportWorkbookXlsx(b, { onDropped: list => { dropped = list; } }), `${slugify(b.name)}.xlsx`, XLSX_MIME); onError(dropped.length ? `Not in the .xlsx file: ${dropped.join(', ')}. Save the workbook itself to keep them.` : null); }),
-      ctrlBtn('Export .csv', () => { const b = ensureOffice(); downloadBlob(exportSheetCsv(b, b.activeSheetId), `${slugify(b.sheets[b.activeSheetId].name)}.csv`, CSV_MIME); }),
-    );
-    body.append(
-      cardEl('Number & Cell Style', numSel, alignSel, styleBtns),
-      cardEl('Edit Cells', cellBtns), cardEl('Rows & Columns', lineBtns, widthBtns), cardEl('Charts', chartKind, chartTitle, chartBtn),
-      cardEl('Sort & Filter (active column)', filterOp, filterVal, sortBtns),
-      cardEl('Validation & Conditional Formatting', valKind, valParam, cfOp, cfVal, cfTone, ruleBtns, fmtRefs.ruleSummary),
-      cardEl('Find & Replace', findQ, repV, ctrlBtn('Replace in sheet', () => { if (findQ.value && dispatch({ type: 'findReplace', sheetId: ensureOffice().activeSheetId, query: findQ.value, replacement: repV.value })) findOut.textContent = `Updated "${findQ.value}".`; }), findOut),
-      cardEl('Threaded Cell Comments', cmtIn, ctrlBtn('Post cell comment', () => { const b = ensureOffice(), sh = b.sheets[b.activeSheetId]; if (cmtIn.value.trim() && dispatch({ type: 'addComment', targetId: `${sh.sheetId}!${getSelection().selected}`, targetKind: 'cell', author: 'Local Analyst', text: cmtIn.value.trim() })) cmtIn.value = ''; }), fmtRefs.cmtList),
-      cardEl('OOXML .xlsx & CSV Exchange', ioBtns, ioFile),
-    );
-    $('format-studio').append(head, body); fmtRefs.numSel = numSel; fmtRefs.alignSel = alignSel;
+    $('format-studio-body').prepend(cardEl('Comments on this cell', list, ctrlBtn('New comment', () => runCommand('comment'))), ...(ioBtns.childElementCount ? [cardEl('Share with a review tool', ioBtns)] : []));
+    refreshComments = (sh, selected) => renderCommentsList(list, (officeBook.comments || []).filter(c => c.targetId === `${sh.sheetId}!${selected}` || c.targetId === `${sh.name}!${selected}`));
   })();
 
   (function buildTablesStudio() {
@@ -283,30 +179,6 @@ export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Work
     })));
     $('tables-studio').append(head, body); tblRefs.select = sel; tblRefs.host = host; tblRefs.range = tRange; tblRefs.summary = createTableSummary(summaryControls, summaryHost, { onError });
     tblRefs.arrangement = createTableArrangement(arrangeControls, { onSearch: () => relView?.refresh(), onSave: view => dispatch({ type: 'upsertTable', table: { ...officeBook.tables[activeTableId], view } }) });
-  })();
-
-  (function buildDocumentsStudio() {
-    const head = el('header', 'agentic-panel-tab-header'), body = el('div', 'agentic-panel-tab-body'), sel = selEl([], 'Document');
-    sel.id = 'doc-select'; sel.addEventListener('change', () => { activeDocId = sel.value; refreshDocumentsStudio(); });
-    const actions = el('div', 'agentic-dashboard-actions');
-    actions.append(
-      ctrlBtn('+ Document', () => { const b = ensureOffice(), id = `doc_${Date.now()}`; if (dispatch({ type: 'upsertDocument', document: { id, title: `Memo ${Object.keys(b.documents || {}).length + 1}`, markdown: '# Executive Memo\n\nBound value: {{A1}}\n\n## Highlights\n- Live workbook calculation' } })) { activeDocId = id; refreshDocumentsStudio(); } }),
-      ctrlBtn('Export .docx', () => { const b = ensureOffice(), doc = b.documents?.[activeDocId]; if (doc) downloadBlob(exportDocumentDocx(doc, b, evalCache), `${slugify(doc.title)}.docx`, DOCX_MIME); }),
-    );
-    head.append(el('h2', 'agentic-panel-section-title', 'Live-Bound Documents'), sel, actions);
-    const outline = el('nav', 'agentic-dashboard-actions'); outline.setAttribute('aria-label', 'Document outline');
-    const preview = el('article', 'agentic-dashboard-card'); preview.id = 'doc-preview';
-    const editor = el('textarea', 'agentic-form-control'); editor.id = 'doc-editor'; editor.rows = 6; editor.setAttribute('aria-label', 'Document markdown');
-    editor.addEventListener('change', () => { const b = ensureOffice(), doc = b.documents?.[activeDocId]; if (doc) dispatch({ type: 'upsertDocument', document: { ...doc, markdown: editor.value } }); });
-    const fq = inpEl('Find in document…', 'Find in document'), fr = inpEl('Replace with…', 'Replace in document');
-    const cmtIn = inpEl('Add document comment…', 'Document comment'), cmtList = el('ul', 'agentic-collection'); cmtList.dataset.layout = 'list';
-    body.append(
-      outline, preview, editor,
-      cardEl('Document Find & Replace', fq, fr, ctrlBtn('Replace in doc', () => { const b = ensureOffice(), doc = b.documents?.[activeDocId]; if (doc && fq.value) dispatch({ type: 'findReplace', documentId: activeDocId, query: fq.value, replacement: fr.value }); })),
-      cardEl('Document Comments', cmtIn, ctrlBtn('Comment on doc', () => { const b = ensureOffice(), id = activeDocId || Object.keys(b.documents || {})[0] || 'memo'; if (cmtIn.value.trim() && dispatch({ type: 'addComment', targetId: `doc:${id}`, targetKind: 'document', author: 'Reviewer', text: cmtIn.value.trim() })) cmtIn.value = ''; }), cmtList),
-    );
-    $('documents-studio').append(head, body);
-    docRefs.select = sel; docRefs.outline = outline; docRefs.preview = preview; docRefs.editor = editor; docRefs.cmtList = cmtList;
   })();
 
   (function buildSlidesStudio() {
@@ -366,18 +238,15 @@ export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Work
     relView.update(activeTableId ? tables[activeTableId] : null, tables);
   }
 
-  function refreshDocumentsStudio() {
-    const docs = officeBook?.documents || {}, ids = Object.keys(docs);
-    docRefs.select.replaceChildren(...ids.map(id => { const o = el('option', '', docs[id].title || id); o.value = id; return o; }));
-    if (!ids.includes(activeDocId)) activeDocId = ids[0] ?? null;
-    if (activeDocId) docRefs.select.value = activeDocId;
-    const doc = activeDocId ? docs[activeDocId] : null;
-    if (!doc) { docRefs.outline.replaceChildren(); docRefs.preview.textContent = 'Load office suite or create a document to bind live workbook cells.'; docRefs.editor.value = ''; docRefs.cmtList.replaceChildren(); return; }
-    const renderedMd = bindLiveTokens(doc.markdown || '', officeBook, evalCache);
-    if (document.activeElement !== docRefs.editor) docRefs.editor.value = doc.markdown || '';
-    renderMarkdownDom(docRefs.preview, renderedMd);
-    docRefs.outline.replaceChildren(...extractHeadings(renderedMd).map(h => ctrlBtn(`H${h.level} ${h.text}`, () => document.getElementById(h.slug)?.scrollIntoView({ block: 'nearest' }))));
-    renderCommentsList(docRefs.cmtList, (officeBook.comments || []).filter(c => c.targetId === `doc:${activeDocId}` || c.targetKind === 'document'));
+  // The Word reader, writer and page load when the Documents tab first opens.
+  function refreshDocumentsStudio(visible = false) {
+    if (documentPanel) { documentPanel.refresh(); return; }
+    const studio = $('documents-studio');
+    if (!visible) return;
+    if (!documentsLoading) studio.textContent = 'Loading documents…';
+    documentsLoading ??= import('./document-panel.mjs').then(({ mountDocumentPanel }) => {
+      documentPanel = mountDocumentPanel(studio, { ui: { el, ctrlBtn, inpEl, selEl, cardEl }, getBook: () => officeBook, getEval: () => evalCache, ensureOffice, dispatch, onError, downloadBlob, slugify, renderCommentsList });
+    }).catch(() => { documentsLoading = null; studio.textContent = 'Documents could not load. Go online once, then open this tab again.'; });
   }
 
   // Slides load with the first workbook that has a deck, so other workbooks never download them.
@@ -425,31 +294,43 @@ export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Work
 
   function updateRangeSummary(values, label) {
     const s = summarizeSelectionRange(values);
-    $('selection-summary').textContent = `Selection ${label}: Count ${s.count} · Numeric ${s.numericCount} · Sum ${fmtStat(s.sum)} · Avg ${fmtStat(s.average)} · Min ${fmtStat(s.min)} · Max ${fmtStat(s.max)}`;
+    $('selection-summary').textContent = `${label}: Count ${s.count}${s.numericCount ? ` · Sum ${fmtStat(s.sum)} · Average ${fmtStat(s.average)} · Min ${fmtStat(s.min)} · Max ${fmtStat(s.max)}` : ''}`;
   }
 
-  function syncBarControls(hasAnyBook, sheetList, currentId, frozen) {
-    for (const id of ['sheet-select', 'add-sheet', 'duplicate-sheet', 'sheet-name-input', 'rename-sheet', 'toggle-freeze', 'defined-name-select', 'defined-name-input', 'define-name-btn']) $(id).disabled = !hasAnyBook;
-    $('toggle-freeze').setAttribute('aria-pressed', String(Boolean(frozen)));
-    const tabsHost = $('sheet-tabs'), selHost = $('sheet-select');
-    tabsHost.replaceChildren(); selHost.replaceChildren();
-    for (const sh of sheetList) {
-      const btn = el('button', '', sh.name); btn.type = 'button'; btn.setAttribute('aria-pressed', String(sh.sheetId === currentId));
-      btn.addEventListener('click', () => { if (officeBook && sh.sheetId !== currentId && dispatch({ type: 'setActiveSheet', sheetId: sh.sheetId })) setSelection('A1', 'A1', false); });
-      tabsHost.append(btn);
-      const opt = el('option', '', sh.name); opt.value = sh.sheetId; selHost.append(opt);
-    }
-    if (currentId) selHost.value = currentId;
-    if (document.activeElement !== $('sheet-name-input')) $('sheet-name-input').value = sheetList.find(s => s.sheetId === currentId)?.name || '';
-    const dnSel = $('defined-name-select'); dnSel.replaceChildren(el('option', '', 'Defined names…')); dnSel.firstChild.value = '';
-    for (const [name, ref] of Object.entries(officeBook?.namedRanges || {})) { const o = el('option', '', `${name} (${officeBook.sheets[ref.sheetId]?.name || ref.sheetId}!${ref.range})`); o.value = name; dnSel.append(o); }
+  let drawnTabs = '';
+  function syncSheetTabs(sheets, currentId) {
+    $('add-sheet').disabled = !currentId;
+    for (const id of ['save-xlsx', 'save-csv']) $(id).disabled = !currentId;
+    const key = JSON.stringify([currentId, sheets.map(sh => [sh.sheetId, sh.name, sh.tabColor])]); if (key === drawnTabs) return; drawnTabs = key;
+    const tabs = $('sheet-tabs'), focused = tabs.contains(document.activeElement);
+    tabs.replaceChildren(...sheets.map(sh => {
+      const button = el('button', '', sh.name); button.type = 'button'; button.dataset.sheetId = sh.sheetId; button.setAttribute('aria-pressed', String(sh.sheetId === currentId)); button.title = `${sh.name}. Double-click to rename, or right-click for more.`;
+      if (/^#[0-9a-f]{6}$/i.test(sh.tabColor ?? '')) button.style.boxShadow = `inset 0 -3px 0 ${sh.tabColor}`;
+      button.addEventListener('click', () => openSheet(sh.sheetId)); button.addEventListener('dblclick', () => runCommand('sheet-rename'));
+      return button;
+    }));
+    if (focused) tabs.querySelector('[aria-pressed="true"]')?.focus();
   }
+  function openSheet(sheetId) { if (officeBook && officeBook.activeSheetId !== sheetId && dispatch({ type: 'setActiveSheet', sheetId })) setSelection('A1', 'A1', false); }
+  bindContextMenu($('sheet-tabs'), event => {
+    const sheetId = event.target.closest('[data-sheet-id]')?.dataset.sheetId; if (!sheetId || !officeBook) return null;
+    openSheet(sheetId); const at = officeBook.sheetOrder.indexOf(sheetId);
+    return { label: 'Worksheet commands', onSelect: runCommand, items: [{ id: 'sheet-rename', label: 'Rename…' }, { id: 'sheet-duplicate', label: 'Duplicate', icon: 'Copy' }, { id: 'sheet-color', label: 'Tab color…', icon: 'Palette' }, { separator: true }, { id: 'sheet-move', value: -1, label: 'Move left', disabled: at === 0 }, { id: 'sheet-move', value: 1, label: 'Move right', disabled: at === officeBook.sheetOrder.length - 1 }, { separator: true }, { id: 'sheet-hide', label: 'Hide' }, { id: 'sheet-show', label: 'Show hidden…' }, { id: 'sheet-delete', label: 'Delete…', icon: 'Trash2' }] };
+  });
 
   return {
     isActive: () => Boolean(officeBook),
     getBook: () => officeBook,
+    dispatch, ensure: ensureOffice, lastError: () => lastError, openSheet,
+    fitColumns: () => Object.fromEntries(Object.entries(columnsToFit(officeBook, officeBook.activeSheetId, evalCache ?? undefined)).map(([column, size]) => [column, Math.max(COLUMN_WIDTH.min, Math.round(size * 7.5 + 12))])),
+    hiddenRows: () => new Set(sheetView?.hiddenRows ?? []),
+    makeTable(name, range) {
+      const sh = officeBook.sheets[officeBook.activeSheetId], r = parseA1Range(range, sh), id = `tbl_${Date.now()}`, table = tableFromRange(officeBook, sh.sheetId, range, { id, name }, evalCache ?? undefined); if (!table) throw new Error('Select a heading row and at least one row of data.');
+      const band = Array.from({ length: Math.floor((r.endRow - r.startRow) / 2) }, (_, i) => r.startRow + 2 + 2 * i).map(row => ({ type: 'setStyle', range: `${addressOf(row, r.startCol)}:${addressOf(row, r.endCol)}`, style: { fill: 'F2F2F2' } }));
+      const made = dispatch({ type: 'batch', sheetId: sh.sheetId, commands: [{ type: 'setStyle', range: `${r.start}:${addressOf(r.startRow, r.endCol)}`, style: { bold: true, fill: 'DDEBF7', border: 'bottom:thin' } }, ...band, ...(sh.filter ? [] : [{ type: 'setFilter', range: `${r.start}:${r.end}`, predicates: {} }]), { type: 'upsertTable', table }] }); if (made) activeTableId = id; return made;
+    },
     activeSheet: () => officeBook ? officeBook.sheets[officeBook.activeSheetId] : null,
-    reset() { officeBook = null; evalCache = null; sheetView = null; charts?.update([]); if ($('column-head').rows.length) panes.update(null); },
+    reset() { stopReview?.(); officeBook = null; evalCache = null; sheetView = null; charts?.update([]); if ($('column-head').rows.length) panes.update(null); },
     inspectDraft(source, caret, bounds) {
       const info = inspectOfficeFormulaDraft(source, caret, bounds);
       return { references: info.references.filter(r => !r.sheet), functionMeta: info.functionMeta || officeByName.get(info.functionName) || null };
@@ -460,15 +341,15 @@ export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Work
     undo: () => stepHistory('undo'), redo: () => stepHistory('redo'),
     applyChanges: changes => dispatch({ type: 'setCells', sheetId: officeBook.activeSheetId, changes }),
     moveRange: (range, to) => dispatch({ type: 'moveRange', sheetId: officeBook.activeSheetId, range, to }),
-    gridSource() { const { sheetId, cells, styles } = officeBook.sheets[officeBook.activeSheetId]; return { sheetId, cells, styles, display: address => sheetView?.cells[address]?.display ?? '' }; },
-    /** Where an address is shown: its merge's first cell, or null when a filter hides the row. */
-    landing: address => !officeBook || !sheetView ? address : sheetView.hiddenRows.includes(coordinate(address).row) ? null : sheetView.mergedHidden[address] ?? address,
+    gridSource() { const { sheetId, cells, styles } = officeBook.sheets[officeBook.activeSheetId]; return { sheetId, cells, styles, display: address => sheetView?.cells[address]?.display ?? '', value: address => { const found = evalCache?.sheets[sheetId]?.[address]; return found?.error ? found.display : found?.value; } }; },
+    /** Where an address is shown: its merge's first cell, or null in a hidden row or column. */
+    landing: address => !officeBook || !sheetView ? address : sheetView.hiddenRows.includes(coordinate(address).row) || sheetView.hiddenColumns.includes(coordinate(address).column) ? null : sheetView.mergedHidden[address] ?? address,
     exportSnapshot: () => JSON.stringify(facade.getActiveWorkbook().save(), null, 2),
     canImport: data => data?.contract === OFFICE_CONTRACT,
     importSnapshot(data, clone) {
       const next = structuredClone(data); next.undoStack = []; next.redoStack = []; next.revision = clone ? 1 : (officeBook?.revision ?? 0) + 1;
       if (clone) next.workbookId = crypto.randomUUID();
-      setOfficeWorkbook(next, 'A1', 'A1');
+      setOfficeWorkbook(createOfficeWorkbook(next), 'A1', 'A1');
     },
     activeRecordProjection() {
       if (!officeBook) return { cells: {}, results: {}, links: [] };
@@ -478,7 +359,7 @@ export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Work
       return { cells: sh.cells || {}, results: sheetRes, links };
     },
     syncV1State(v1Book, results, { selected, rangeEnd }) {
-      syncBarControls(Boolean(v1Book), v1Book ? [{ sheetId: v1Book.sheetId, name: v1Book.name || 'Worksheet 1' }] : [], v1Book?.sheetId ?? '', false);
+      syncSheetTabs(v1Book ? [{ sheetId: v1Book.sheetId, name: v1Book.name || 'Worksheet 1' }] : [], v1Book?.sheetId ?? '');
       const r = v1Book && parseA1Range(`${selected}:${rangeEnd}`, { rows: Math.max(v1Book.rows + 1, 2), columns: Math.max(v1Book.columns + 1, 2) });
       updateRangeSummary(r ? r.addresses.map(a => results[a] ?? v1Book.cells[a]?.value ?? null) : [], selected === rangeEnd ? selected : `${r?.start || selected}:${r?.end || rangeEnd}`);
     },
@@ -487,16 +368,16 @@ export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Work
       evalCache ??= evaluateOfficeWorkbook(officeBook);
       const view = sheetView = evaluateSheetView(officeBook, sh.sheetId, evalCache), sheetRes = evalCache.sheets?.[sh.sheetId] || {};
       const mergeMaster = new Map(view.merges.map(m => [m.start, m]));
-      const hiddenRows = new Set(view.hiddenRows || []);
+      const hiddenRows = new Set(view.hiddenRows || []), hiddenColumns = new Set(view.hiddenColumns || []), visible = (from, count, hidden) => Array.from({ length: count }, (_, i) => from + i).filter(line => !hidden.has(line)).length || 1;
       [...$('grid-body').rows].forEach((tr, rIdx) => {
         tr.hidden = hiddenRows.has(rIdx);
         if (tr.firstElementChild) { if (sh.freezeRows > 0 && rIdx === sh.freezeRows - 1) tr.firstElementChild.dataset.frozenBlock = 'true'; else delete tr.firstElementChild.dataset.frozenBlock; }
       });
       for (const [address, td] of cellsMap) {
         const pos = coordinate(address), span = mergeMaster.get(address), cell = sh.cells?.[address], res = sheetRes[address], vCell = view.cells?.[address] || {}, st = sh.styles?.[address] || {};
-        td.hidden = Boolean(view.mergedHidden?.[address]); td.colSpan = span?.colSpan ?? 1; td.rowSpan = span?.rowSpan ?? 1;
+        td.hidden = Boolean(view.mergedHidden?.[address]) || hiddenColumns.has(pos.column); td.colSpan = span ? visible(span.startCol, span.colSpan, hiddenColumns) : 1; td.rowSpan = span ? visible(span.startRow, span.rowSpan, hiddenRows) : 1;
         if (!span) { td.removeAttribute('colspan'); td.removeAttribute('rowspan'); }
-        const spark = vCell.sparkline, formatted = vCell.display ?? (res?.value != null ? formatCellValue(res.value, st.numfmt || 'general') : '');
+        const spark = vCell.sparkline, formatted = sh.view.formulas && cell?.type === 'formula' ? cell.value : (vCell.icon ? `${vCell.icon} ` : '') + (vCell.display ?? (res?.value != null ? formatCellValue(res.value, st.numfmt || 'general') : ''));
         const badge = vCell.note || vCell.commentsCount ? ' ▴' : '';
         td.replaceChildren();
         if (spark) td.append(buildSparklineSvg(spark.values, spark.kind));
@@ -504,16 +385,17 @@ export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Work
           const link = el('a', '', (vCell.hyperlink.label || formatted || vCell.hyperlink.url) + badge);
           link.href = vCell.hyperlink.url; link.target = '_blank'; link.rel = 'noopener noreferrer'; td.append(link);
         } else {
-          td.append(formatted + badge);
+          if (st.rotate) { const turned = el('span', '', formatted + badge); turned.dataset.rotate = String([45, -45, 90, -90].reduce((best, angle) => Math.abs(angle - st.rotate) < Math.abs(best - st.rotate) ? angle : best)); td.append(turned); } else td.append(formatted + badge);
           if (vCell.barRatio !== undefined) { const bar = svgEl('svg', { viewBox: '0 0 100 6', 'aria-hidden': 'true' }); bar.append(svgEl('rect', { x: 0, y: 1, width: Math.max(2, Math.round(vCell.barRatio * 100)), height: 4, rx: 2, fill: 'currentColor' })); td.append(bar); }
         }
         const invalidMsg = vCell.validationError?.message || null, align = st.align === 'left' ? 'start' : st.align === 'right' ? 'end' : st.align;
         td.dataset.kind = cell?.type ?? 'empty';
         for (const k of ['bold', 'italic', 'underline', 'strike', 'wrap']) { if (st[k]) td.dataset[k] = 'true'; else delete td.dataset[k]; }
-        if (align) td.dataset.align = align; else delete td.dataset.align;
+        // A formula that returns text reads from the start, like any other text.
+        if (align) td.dataset.align = align; else if (cell?.type === 'formula' && typeof res?.value === 'string') td.dataset.align = 'start'; else delete td.dataset.align;
         // A fill from a file brings its own text colour, so it reads the same in a light or dark theme.
-        const fill = /^[0-9A-F]{6}$/i.test(st.fill ?? '') ? st.fill : null;
-        td.style.backgroundColor = fill ? '#' + fill : ''; td.style.color = fill ? '#' + textOnFill(fill, /^[0-9A-F]{6}$/i.test(st.color ?? '') ? st.color : null) : '';
+        const fill = vCell.scaleFill ?? (/^[0-9A-F]{6}$/i.test(st.fill ?? '') ? st.fill : null), ink = /^[0-9A-F]{6}$/i.test(st.color ?? '') ? st.color : null;
+        td.style.backgroundColor = fill ? '#' + fill : ''; td.style.color = fill ? '#' + textOnFill(fill, ink) : ink ? `light-dark(#${ink}, color-mix(in oklab, #${ink} 45%, white))` : ''; showStyle(td, st);
         if (res?.error) td.dataset.error = res.error; else delete td.dataset.error;
         if (invalidMsg) { td.dataset.invalid = 'true'; td.setAttribute('aria-invalid', 'true'); } else { delete td.dataset.invalid; td.removeAttribute('aria-invalid'); }
         if (vCell.tone) td.dataset.tone = vCell.tone; else delete td.dataset.tone;
@@ -522,7 +404,8 @@ export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Work
         td.title = [invalidMsg && `Invalid: ${invalidMsg}`, vCell.note && `Note: ${vCell.note}`, res?.error ? `${res.error}: ${cell?.value}` : formatted].filter(Boolean).join(' · ');
         td.setAttribute('aria-label', `${address}, ${spark ? `${spark.kind} sparkline` : formatted || 'empty'}${cell?.type === 'formula' ? `, formula ${cell.value}` : ''}`);
       }
-      syncBarControls(true, officeBook.sheetOrder.map(id => officeBook.sheets[id]).filter(s => s && !s.hidden), sh.sheetId, (sh.freezeRows || 0) > 0 || (sh.freezeColumns || 0) > 0);
+      syncSheetTabs(officeBook.sheetOrder.map(id => officeBook.sheets[id]).filter(s => s && !s.hidden), sh.sheetId);
+      onSheetDrawn?.(sh);
       this.renderSelection(cellsMap, { selected, rangeEnd });
       panes.update({ rows: sh.freezeRows, columns: sh.freezeColumns, widths: sh.columnWidths });
       showCharts(sh);
@@ -536,12 +419,9 @@ export function createOfficeWorkbench({ $, getSelection, setSelection, getV1Work
       for (const address of inRange) { const td = cellsMap.get(address); if (td) td.dataset.inRange = 'true'; }
       rangeMarks = inRange;
       updateRangeSummary((rangeBox ? rangeBox.addresses : [selected]).map(a => sheetRes[a] ?? sh.cells?.[a]?.value ?? null), selected === rangeEnd ? selected : `${rangeBox.start}:${rangeBox.end}`);
-      if (fmtRefs.numSel) fmtRefs.numSel.value = sh.styles?.[selected]?.numfmt || 'general';
-      if (fmtRefs.alignSel) fmtRefs.alignSel.value = sh.styles?.[selected]?.align || 'start';
-      if (fmtRefs.ruleSummary) fmtRefs.ruleSummary.textContent = `${Object.keys(sh.validations || {}).length} validation rule(s) · ${(sh.conditionalRules || []).length} conditional rule(s) on ${sh.name}`;
-      if (fmtRefs.cmtList) renderCommentsList(fmtRefs.cmtList, (officeBook.comments || []).filter(c => c.targetId === `${sh.sheetId}!${selected}` || c.targetId === `${sh.name}!${selected}`));
+      refreshComments(sh, selected); onSelectionDrawn?.(sh, selected);
     },
-    onTabVisible(key) { if (key === 'tables') void refreshTablesStudio(); else if (key === 'documents') refreshDocumentsStudio(); else if (key === 'slides') refreshSlidesStudio(); },
+    onTabVisible(key) { if (key === 'tables') void refreshTablesStudio(); else if (key === 'documents') refreshDocumentsStudio(true); else if (key === 'slides') refreshSlidesStudio(); },
     statusText: (dirty, selected) => `${officeBook.name} · ${officeBook.sheets[officeBook.activeSheetId].name} (${officeBook.sheetOrder.length} sheets) · revision ${officeBook.revision}${dirty ? ` · editor has an unsaved draft for ${selected}` : ''}`,
     cellInputValue: address => inputOf(officeBook?.sheets[officeBook.activeSheetId]?.cells?.[address]),
     cellKindText: address => { const c = officeBook?.sheets[officeBook.activeSheetId]?.cells?.[address]; return c ? `${c.type} cell` : 'Empty cell'; },
