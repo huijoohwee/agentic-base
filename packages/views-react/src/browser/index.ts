@@ -2,6 +2,6 @@ export { mountDataView, DATA_VIEW_BROWSER_LIMITS } from './DataViewBrowserAdapte
 export { createRecordRelation, createRecordLinkCodec } from '../../../../src/record-links.mjs'
 export { defineRelationalTable, queryRelationalTable } from '../../../../src/relational-table.mjs'
 export type { DataViewBrowserHandle, DataViewBrowserState } from './DataViewBrowserAdapter'
-export { mountDashboardChart, type DashboardChartState } from './DashboardChartBrowser'
+export { DASHBOARD_CHART_KINDS, mountDashboardChart, type DashboardChartKind, type DashboardChartState } from './DashboardChartBrowser'
 export { mountRecordViewToolbar, type RecordViewToolbarState } from './RecordViewToolbar'
 export { reactRuntime } from './reactRuntime'
