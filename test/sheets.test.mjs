@@ -95,3 +95,15 @@ test('the embedded public API returns accepted formula occurrences and canonical
     ['$a$1', ['A1']], ['B$2:$C3', ['B2', 'C2', 'B3', 'C3']],
   ]);
 });
+
+test('the preview server answers every file the Sheets offline worker installs', async t => {
+  const { spawn } = await import('node:child_process');
+  const server = spawn(process.execPath, ['scripts/dev-server.mjs', '--sheets'], { env: { ...process.env, PORT: '4179' } });
+  t.after(() => server.kill());
+  await new Promise((ready, failed) => { server.stdout.once('data', ready); server.once('exit', () => failed(Error('server stopped'))); });
+  const read = path => fetch('http://127.0.0.1:4179/agentic-sheets/' + path);
+  const worker = await (await read('sw.js')).text();
+  const list = name => JSON.parse(new RegExp(`const ${name} = (.*);`).exec(worker)?.[1] ?? '{}');
+  const packed = Object.keys({ ...list('PACKED'), ...list('ON_DEMAND') }).map(name => name + '.gz');
+  for (const name of [...list('ASSETS').map(path => path.slice(2)), ...packed]) assert.equal((await read(name)).status, 200, name);
+});
