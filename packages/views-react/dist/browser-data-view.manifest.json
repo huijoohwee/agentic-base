@@ -44,7 +44,7 @@
     {
       "path": "packages/views-react/src/browser/base-profile.pin.json",
       "bytes": 652,
-      "sha256": "209f51eb85b4e4c101db06834cf54d7aa80226aeff0936b0be29d2f638a3bdb1"
+      "sha256": "6ecf0243ddb65ea3b0e48e2bb66b7ca3529a8845f6f8565aebe7cb8d769e361c"
     },
     {
       "path": "packages/views-react/src/browser/browserDataView.css",
@@ -68,13 +68,13 @@
     },
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.css",
-      "bytes": 35562,
-      "sha256": "7d67b770194f41cec6aa4084de16c9b8681bf77facb70355d906f3097a5be037"
+      "bytes": 33933,
+      "sha256": "6ef1828150bb934c54a56cf63bb03573af9ebbd9133022b86e476a45eeb7e352"
     },
     {
       "path": "packages/views-react/src/browser/shared-ui-profile.pin.json",
       "bytes": 1024,
-      "sha256": "a80c6e7ebb9dcb56206c9198b4baf3d2460804b86c88e3d9046e97e4f020998f"
+      "sha256": "cf3a2f111fb57c535197a989bbf6b16664757b4564b2fe9b3270215cb0de2fdb"
     },
     {
       "path": "packages/views-react/src/calendar/CalendarView.tsx",
@@ -98,13 +98,13 @@
     },
     {
       "path": "packages/views-react/src/controls/icons.json",
-      "bytes": 17030,
-      "sha256": "a4c50a681d6b40dbe2e109efad7941f70253c3ca3399a574c21d96997e1011a3"
+      "bytes": 26192,
+      "sha256": "577f7146a4d720517ffa6d202b720a01785b43dcb898e408666c8ae265dbfac9"
     },
     {
       "path": "packages/views-react/src/controls/icons.pin.json",
       "bytes": 285,
-      "sha256": "814e3bf1d330d3a7cd0dd7802392944e54b2891fde6c48ec406fc3074c9ce1b5"
+      "sha256": "287e3d48852c990e3a4132c94e22e1efd5bd58379a9c58a85ed04eb3db93d1d9"
     },
     {
       "path": "packages/views-react/src/dashboard/DashboardCharts.tsx",
@@ -275,18 +275,18 @@
   "outputs": [
     {
       "path": "browser-data-view.js",
-      "bytes": 442044,
-      "sha256": "e9046fc4190696364e4e7c41c36ac0b5a69e4ea8b44aca940b5d63550e77410b"
+      "bytes": 450044,
+      "sha256": "12671673c5b97ca1260fc02a975d28e82e1688d8835ebca249099a3ab70c752a"
     },
     {
       "path": "dropdown-menus.js",
-      "bytes": 26437,
-      "sha256": "b4bd0a35e9e48e77ba6102ae3fd5505b2b2174644decc9286bcd47df510a7d41"
+      "bytes": 35465,
+      "sha256": "084ca2ad328aaecc5f6e4ac4de92f74de05c1386ba345214c702474599c4eb4d"
     },
     {
       "path": "browser-data-view.css",
-      "bytes": 88974,
-      "sha256": "16db90009c66dee610036fefc286952fc22a07fe60cc290703e7a86955ed9471"
+      "bytes": 93285,
+      "sha256": "c5fb543cbf2719cdea42bbcd43b162b6e07d494fe40c8df79c292490aafae202"
     }
   ]
 }

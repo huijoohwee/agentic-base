@@ -23,10 +23,9 @@ test('shared control border projection matches its central pin', () => {
 
 test('shared panel radius is read only from the Design System shared profile', () => {
   assert.equal(pin.metrics.floatingPanelRadius, 8);
-  assert.match(css, /--agentic-floating-panel-radius: var\(--agentic-panel-radius\);/u);
   assert.match(css, /--agentic-panel-radius: 8px;/u);
   assert.match(css, /--agentic-control-hover-background: light-dark\(#fffbeb, rgb\(251 191 36 \/ 0\.16\)\);/u);
-  assert.equal((css.match(/--agentic-floating-panel-radius\s*:/gu) ?? []).length, 1);
+  assert.doesNotMatch(css, /--agentic-floating-panel-radius\s*:/u);
   const panelRule = panelCss.match(/\.agentic-panel-surface,\s*\.agentic-base-floating-panel\s*\{[^}]+\}/u)?.[0] ?? '';
   assert.match(panelRule, /border-radius:\s*var\(--agentic-panel-radius\)/u);
   assert.doesNotMatch(panelRule, /--island-radius|--agentic-control-radius|--agentic-floating-panel-radius/u);
