@@ -1,9 +1,9 @@
-const CACHE = 'agentic-base-app-v45';
+const CACHE = 'agentic-base-app-v46';
 const ASSETS = [
   '/?v=33', '/demo/?v=33', '/demo/index.html?v=33', '/demo/app.mjs?v=35', '/demo/styles.css?v=34',
   '/demo/browser-data-view.js?v=35', '/demo/dropdown-menus.js?v=31', '/demo/browser-data-view.css?v=35', '/demo/manifest.webmanifest?v=32',
   '/demo/multi-d-tiktok-demo.html', '/demo/multi-d-tiktok-demo.mjs?v=6',
-  '/demo/toolbar.css', '/src/index.mjs', '/src/errors.mjs', '/src/schema.mjs', '/src/query.mjs',
+  '/demo/toolbar.css', '/demo/panel-section.css', '/src/index.mjs', '/src/errors.mjs', '/src/schema.mjs', '/src/query.mjs',
   '/src/projectors.mjs', '/src/engine.mjs', '/src/adapters/memory.mjs',
   '/src/adapters/indexeddb.mjs', '/src/record-links.mjs', '/src/record-fields.mjs',
   '/src/record-changes.mjs', '/src/record-history.mjs', '/src/saved-views.mjs',
