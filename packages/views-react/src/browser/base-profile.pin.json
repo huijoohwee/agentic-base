@@ -3,8 +3,8 @@
   "profile": {
     "id": "base",
     "owner": "github.com/huijoohwee/agentic-design-system",
-    "sourceRevision": "cf156ecda1a86a14279076c8fe8b4338978ef0f9",
-    "registryRevision": "cf156ecda1a86a14279076c8fe8b4338978ef0f9",
+    "sourceRevision": "a998920a789f12b2703ab4e53ac91f499e48ef3c",
+    "registryRevision": "a998920a789f12b2703ab4e53ac91f499e48ef3c",
     "sourcePath": "site/tokens/base-profile.json",
     "sourceSha256": "sha256:e355bb96079ec76c6070549ba0cf596633a2dd2de664f14467be3e773fb52d52",
     "originRevision": "a5d0f2d87d8c6871e9639f8224f5eaee056c5b6e",
