@@ -88,8 +88,8 @@
     },
     {
       "path": "packages/views-react/src/calendar/calendar.css",
-      "bytes": 4463,
-      "sha256": "cf96ce8d70b7b24308c10cd199365d97f85c482b799de2c85263fea2a3f938f1"
+      "bytes": 4464,
+      "sha256": "44213a0dfde226e7ba3682f231c802f7b7b252b207dd87c3d54bffb0b6a84598"
     },
     {
       "path": "packages/views-react/src/calendar/calendarProjection.ts",
@@ -305,8 +305,8 @@
     },
     {
       "path": "browser-data-view.css",
-      "bytes": 91040,
-      "sha256": "b1d75bf7e8d0fcb21dab5cad6cf2b481bc6092007ec5663606b9980e5c1d4e8c"
+      "bytes": 91041,
+      "sha256": "a2d551b48a097775fec54c24bf5b5d9d2751c8b7dbc9c2d32c4e804621af5119"
     }
   ]
 }
