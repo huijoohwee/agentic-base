@@ -17,6 +17,7 @@
     "./browser.css": "./packages/views-react/dist/browser-data-view.css",
     "./kanban": "./packages/views-react/src/kanban/KanbanView.tsx",
     "./calendar": "./packages/views-react/src/calendar/index.ts",
+    "./calendar/dates": "./packages/views-react/src/calendar/dates.ts",
     "./settings": "./packages/views-react/src/settings/index.ts",
     "./dashboard": "./packages/views-react/src/dashboard/index.ts",
     "./toolbar-icons": "./packages/views-react/src/controls/toolbar-icons.js",

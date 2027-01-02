@@ -6,6 +6,8 @@ import { browserKanbanHost } from './BrowserKanbanHost'
 import { CalendarView } from '../calendar/CalendarView'
 import { parseCalendarDate, isValidCalendarTimeZone } from '../calendar/dates'
 import type { CalendarConfig } from '../calendar/calendarProjection'
+import { TimelineView } from '../calendar/TimelineView'
+import { timelineRange, type TimelineConfig } from '../calendar/timelineProjection'
 import { TableView } from '../table/TableView'
 import { MultiDimTableView } from '../table/MultiDimTableView'
 import { createBaseTableHost } from '../table/BaseTableHost'
@@ -26,7 +28,7 @@ export const DATA_VIEW_BROWSER_LIMITS = Object.freeze({
 /** Column kinds a cell editor needs to know about. Values are still literal text. */
 const typedKinds = ['number', 'date', 'checkbox'] as const
 const columnKinds: readonly string[] = ['text', 'select', 'multi-select', ...typedKinds]
-const layouts: readonly string[] = ['table', 'multiDimensional', 'kanban', 'calendar']
+const layouts: readonly string[] = ['table', 'multiDimensional', 'kanban', 'calendar', 'timeline']
 
 export type DataViewBrowserState = {
   columns: readonly { id: string; name: string; kind?: ViewColumnKind | typeof typedKinds[number]; format?: 'code-list'; options?: readonly string[] }[]
@@ -40,11 +42,14 @@ export type DataViewBrowserState = {
   onDeselectRow?: (rowId: string) => void
   onSelectionChange?: (selectedRowIds: string[]) => void
   onOrientationChange?: (orientation: 'rows' | 'columns') => void
-  layout?: 'table' | 'multiDimensional' | 'kanban' | 'calendar'
+  layout?: 'table' | 'multiDimensional' | 'kanban' | 'calendar' | 'timeline'
   groupByColumnId?: string
   calendar?: { startColumnId: string; endColumnId?: string | null; month: string; timeZone?: string }
   /** Receives the next calendar settings when the reader changes the month. */
   onCalendarChange?: (calendar: CalendarConfig) => void
+  timeline?: Pick<TimelineConfig, 'from'> & { startColumnId: string; endColumnId?: string | null; groupColumnId?: string | null; scale?: TimelineConfig['scale']; timeZone?: string }
+  /** Receives the next timeline settings when the reader changes the dates or the scale. */
+  onTimelineChange?: (timeline: TimelineConfig) => void
   /** Turns on editing. The host checks and saves the values, then calls `update`; the view never keeps its own copy. */
   onEditCells?: (edit: { rowId: string; values: Record<string, string> }) => void
   /** Offers new records. The values hold what the reader already chose, such as a board lane or a day. */
@@ -119,6 +124,15 @@ function snapshot(input: DataViewBrowserState): DataViewBrowserState {
     || calendar.startColumnId === calendar.endColumnId || typeof calendar.month !== 'string' || !parseCalendarDate(`${calendar.month}-01`)
     || !isValidCalendarTimeZone(calendar.timeZone))) throw new TypeError('Invalid calendar settings.')
   if (calendar && typeof input.onCalendarChange !== 'function') throw new TypeError('A calendar requires a month callback.')
+  const timeline = input.timeline && {
+    startColumnId: input.timeline.startColumnId, endColumnId: input.timeline.endColumnId ?? null, groupColumnId: input.timeline.groupColumnId ?? null,
+    from: input.timeline.from, scale: input.timeline.scale ?? 'months', timeZone: input.timeline.timeZone ?? 'UTC',
+  }
+  if (Boolean(timeline) !== (layout === 'timeline')) throw new TypeError('Timeline settings and the timeline layout must be provided together.')
+  if (timeline && ([timeline.startColumnId, timeline.endColumnId, timeline.groupColumnId].some(id => id !== null && !fieldIds.has(id))
+    || timeline.startColumnId === timeline.endColumnId || typeof timeline.from !== 'string' || !timelineRange(timeline.from, timeline.scale)
+    || !isValidCalendarTimeZone(timeline.timeZone))) throw new TypeError('Invalid timeline settings.')
+  if (timeline && typeof input.onTimelineChange !== 'function') throw new TypeError('A timeline requires a date callback.')
   if (input.onEditCells !== undefined && typeof input.onEditCells !== 'function') throw new TypeError('Invalid data view edit callback.')
   if (input.onCreateRow !== undefined && (typeof input.onCreateRow !== 'function' || !input.onEditCells)) throw new TypeError('Creating rows requires an edit callback.')
   if (input.onOrientationChange !== undefined && typeof input.onOrientationChange !== 'function') throw new TypeError('Invalid data view orientation callback.')
@@ -146,10 +160,10 @@ function snapshot(input: DataViewBrowserState): DataViewBrowserState {
   if (typeof revealSelection !== 'boolean' || (revealSelection && (layout !== 'table' || !selectedRowId || selectedRowIds || !input.onActivateRow))) {
     throw new TypeError('Revealing a record requires one selected, activatable table row.')
   }
-  const state = { columns, rows, wrapText: input.wrapText, layout, groupByColumnId, ...(calendar ? { calendar } : {}), orientation, ariaLabel, selectedRowId, selectedRowIds, revealSelection }
+  const state = { columns, rows, wrapText: input.wrapText, layout, groupByColumnId, ...(calendar ? { calendar } : {}), ...(timeline ? { timeline } : {}), orientation, ariaLabel, selectedRowId, selectedRowIds, revealSelection }
   if (new TextEncoder().encode(JSON.stringify(state)).byteLength > limits.payloadBytes) throw new RangeError('Data view payload limit exceeded.')
   return { ...state, onEditField: input.onEditField, onActivateRow: input.onActivateRow, onDeselectRow: input.onDeselectRow, onSelectionChange: input.onSelectionChange, onOrientationChange: input.onOrientationChange,
-    onCalendarChange: input.onCalendarChange, onEditCells: input.onEditCells, onCreateRow: input.onCreateRow }
+    onCalendarChange: input.onCalendarChange, onTimelineChange: input.onTimelineChange, onEditCells: input.onEditCells, onCreateRow: input.onCreateRow }
 }
 
 const browserTableHost = createBaseTableHost({
@@ -194,7 +208,7 @@ function BrowserDataView({ state, target }: { state: DataViewBrowserState; targe
     titleColumnId: columns[0]!.id,
     groupByColumnId: state.groupByColumnId ?? null,
   }
-  const { calendar, onEditCells, onCreateRow } = state
+  const { calendar, timeline, onEditCells, onCreateRow } = state
   // The pivoted table shows records as columns, where the shared cell editors do not apply.
   const canMutate = Boolean(onEditCells) && !(state.layout === 'multiDimensional' && state.orientation === 'columns')
   const columnTypesById = Object.fromEntries(typed.map(column => [column.id, column.kind as ViewColumnType]))
@@ -245,6 +259,13 @@ function BrowserDataView({ state, target }: { state: DataViewBrowserState; targe
         onMoveRecord={editCells} actionClassName="base-calendar-action" inputClassName="base-calendar-input" />
     </div>
   }
+  if (timeline) {
+    return <div className="agentic-base-data-view base-browser-calendar" role="region" aria-label={state.ariaLabel}>
+      <TimelineView view={view} config={timeline as TimelineConfig} columnTypesById={columnTypesById} canMutate={canMutate}
+        onChangeConfig={next => state.onTimelineChange?.(next)} onNewRecord={onNewRecord} onActivateRow={state.onActivateRow}
+        onMoveRecord={editCells} actionClassName="base-calendar-action" inputClassName="base-calendar-input" />
+    </div>
+  }
   return <TableHostProvider value={browserTableHost}>
     {state.layout === 'multiDimensional'
       ? <MultiDimTableView {...tableProps} showPivotControl={Boolean(state.onOrientationChange)} onOrientationChange={state.onOrientationChange} />
@@ -252,8 +273,8 @@ function BrowserDataView({ state, target }: { state: DataViewBrowserState; targe
   </TableHostProvider>
 }
 
-/** A calendar keeps its open day while records change. The other layouts start again when their rows change. */
-const mountKey = (state: DataViewBrowserState) => state.layout === 'calendar' ? 'calendar'
+/** A calendar keeps its open day, and a timeline its selection, while records change. The other layouts start again when their rows change. */
+const mountKey = (state: DataViewBrowserState) => state.layout === 'calendar' || state.layout === 'timeline' ? state.layout
   : `${state.layout ?? 'table'}:${state.orientation ?? 'rows'}:${state.rows.map(row => row.id).join('\u0000')}`
 
 /** Mount one bounded, offline record surface into a consumer-owned element. Cells are always text. */

@@ -1,0 +1,28 @@
+/* The calendar stylesheet owns shared colors, focus and navigation. These rules lay out the time axis. */
+.base-timeline-range { margin: 0; margin-inline-end: auto; font-weight: 600; }
+.base-data-timeline .base-calendar-navigation label { display: inline-flex; align-items: center; gap: .4rem; }
+.base-data-timeline .base-calendar-input { inline-size: auto; }
+.base-timeline-grid { inline-size: 100%; min-inline-size: 48rem; table-layout: fixed; border-collapse: collapse; border: 1px solid var(--agentic-base-border); }
+.base-timeline-grid th, .base-timeline-grid td { padding: 0; font-weight: 400; text-align: start; border-block-end: 1px solid var(--agentic-base-border); }
+.base-timeline-grid tr > :first-child:not([colspan]) { inline-size: 12rem; padding: .25rem .5rem; position: sticky; inset-inline-start: 0; z-index: 2; background: var(--agentic-base-surface); border-inline-end: 1px solid var(--agentic-base-border); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.base-timeline-grid thead th { font-size: .75rem; color: var(--agentic-base-text-secondary); }
+.base-timeline-group th { padding: .25rem .5rem; font-size: .75rem; font-weight: 600; background: var(--agentic-base-surface-muted, var(--agentic-base-surface)); }
+.base-timeline-group span { font-weight: 400; color: var(--agentic-base-text-secondary); }
+.base-timeline-axis { position: relative; block-size: 2rem; overflow: hidden; }
+.base-timeline-axis time { position: absolute; font: inherit; inset-block: 0; align-content: center; padding-inline-start: .25rem; white-space: nowrap; }
+.base-timeline-track { position: relative; block-size: 2.5rem; overflow: hidden; }
+.base-timeline-today { position: absolute; inset-block: 0; inline-size: 2px; background: var(--view-accent); opacity: .5; }
+.base-data-timeline .base-timeline-bar { position: absolute; inset-block: .3rem; box-sizing: border-box; min-inline-size: .5rem; padding-inline: .4rem; border: 1px solid var(--view-accent); border-radius: .35rem; overflow: hidden; text-align: start; font-size: .75rem; background: color-mix(in srgb, var(--view-accent) 18%, var(--agentic-base-surface)); }
+.base-data-timeline .base-timeline-bar:is(:hover, [aria-pressed="true"]) { background: color-mix(in srgb, var(--view-accent) 32%, var(--agentic-base-surface)); }
+/* The track clips its contents, so the focus ring sits inside the bar. */
+.base-data-timeline .base-timeline-bar:focus-visible { outline-offset: -2px; z-index: 1; }
+.base-timeline-bar > span:first-child { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.base-timeline-bar[data-movable] { cursor: grab; user-select: none; }
+.base-timeline-bar[data-dragging] { cursor: grabbing; opacity: .8; z-index: 1; }
+.base-timeline-bar[data-starts-before] { border-inline-start-style: dashed; border-start-start-radius: 0; border-end-start-radius: 0; }
+.base-timeline-bar[data-ends-after] { border-inline-end-style: dashed; border-start-end-radius: 0; border-end-end-radius: 0; }
+.base-timeline-bar > [data-timeline-end] { position: absolute; inset-block: 0; inset-inline-end: 0; inline-size: .5rem; cursor: ew-resize; }
+@media (hover: none), (pointer: coarse), (max-width: 640px) {
+  .base-timeline-track { block-size: 3.25rem; }
+  .base-timeline-grid tr > :first-child:not([colspan]) { inline-size: 8rem; }
+}

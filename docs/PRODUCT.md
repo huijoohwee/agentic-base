@@ -11,10 +11,12 @@ The MVP provides:
 - Versioned JSON requests and stable typed errors.
 - Base, table, field, and record contracts with optimistic revisions.
 - Atomic IndexedDB writes and a memory adapter for deterministic checks.
-- Table, two-dimension matrix, Kanban, and date-only Calendar projections over the same record IDs.
+- Table, two-dimension matrix, Kanban, and date-only Calendar and Timeline projections over the same record IDs.
+- One set of filter and sort rules for stored records and relational tables.
+- Field and table deletion that refuses to drop stored data unless the caller asks for it.
 - Atomic record batches that return their own undo, and an in-memory history that steps through several of them.
 - Named views saved with their table: kind, fields, filter and sort order.
-- The local demo edits one task table through the shared table, board and calendar. Its other projection outputs are shown read-only through the same adapter. There is no raw-JSON fallback or second renderer.
+- The local demo edits one task table through the shared table, board, calendar and timeline. Its other projection outputs are shown read-only through the same adapter. There is no raw-JSON fallback or second renderer.
 - One canonical, unpublished view package that source-maps the existing Graph Table, Multi-dimensional Table, Kanban, Calendar, Dashboard, and shared settings visuals behind neutral host contracts. One offline browser artifact serves vanilla-JS consumers from the same Base table source. The development fixture proves shared in-memory records and host composition, not full consumer parity. Graph and Shoply must pin exact commits; retain their schema, data, and actions in consumer adapters. No separate starter or conflicting implementation.
 - Caller-supplied authorization before each read or write.
 - A mobile-width browser demo with an origin-local offline app shell.

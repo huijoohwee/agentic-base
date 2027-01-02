@@ -1,5 +1,5 @@
 import { assert } from './errors.mjs';
-import { compareValue } from './query.mjs';
+import { compareValues } from './value-rules.mjs';
 import { plainObject, validateFieldValue, validateId, validateName, validDateOnly } from './schema.mjs';
 
 const fieldFor = (fields, fieldId) => fields.find(field => field.id === fieldId);
@@ -61,7 +61,7 @@ export function projectMatrix({ table, records, view }) {
     cell.count += 1;
   }
   const axes = map => [...map.entries()].map(([key, value]) => ({ key, value }))
-    .sort((left, right) => compareValue(left.value, right.value));
+    .sort((left, right) => compareValues(left.value, right.value));
   const rows = axes(rowValues);
   const columns = axes(columnValues);
   const projectedCells = [...cells.values()].map(cell => ({ ...cell, recordIds: cell.recordIds.sort() }))
@@ -96,7 +96,7 @@ export function projectKanban({ table, records, view, ordered = false, matched =
   const configuredKeys = new Set(lanes.map(lane => lane.key));
   const extraLanes = [...values.entries()].filter(([key, value]) => !configuredKeys.has(key) && value !== null)
     .map(([key, value]) => ({ key, value, label: String(value), configured: false }))
-    .sort((left, right) => compareValue(left.value, right.value));
+    .sort((left, right) => compareValues(left.value, right.value));
   const allLanes = [...lanes, ...extraLanes, { key: 'null:', value: null, label: 'Unassigned', configured: true }];
   return {
     kind: 'kanban', tableId: table.id, groupField,
@@ -107,16 +107,33 @@ export function projectKanban({ table, records, view, ordered = false, matched =
   };
 }
 
+function readDateFields(table, view, name) {
+  const dateFieldId = validateId(view.dateFieldId, `${name} date field ID`), dateField = fieldFor(table.fields, dateFieldId);
+  assert(dateField?.type === 'date', 'INVALID_VIEW', `A ${name} must use a date field`);
+  const endFieldId = view.endFieldId === undefined ? null : validateId(view.endFieldId, `${name} end field ID`);
+  const endField = endFieldId === null ? null : fieldFor(table.fields, endFieldId);
+  assert(endFieldId === null || (endFieldId !== dateFieldId && endField?.type === 'date'),
+    'INVALID_VIEW', `A ${name} end must use a different date field`);
+  return { dateField, endField };
+}
+
+/** Sort records by what their dates say, and hand each usable span to `place`. */
+function readSpans(records, { dateField, endField }, place) {
+  const unscheduled = [], invalid = [];
+  for (const record of records) {
+    const start = record.values[dateField.id], end = (endField && record.values[endField.id]) || start;
+    if (start === null || start === undefined || start === '') unscheduled.push(publicRecord(record));
+    else if (!validDateOnly(start)) invalid.push({ ...publicRecord(record), value: start });
+    else if (!validDateOnly(end) || end < start) invalid.push({ ...publicRecord(record), value: end });
+    else place(record, start, end);
+  }
+  return { unscheduled, invalid };
+}
+
 export function projectCalendar({ table, records, view, ordered = false }) {
   plainObject(view, 'view');
   assert(view.kind === 'calendar', 'INVALID_VIEW', 'Expected a calendar view');
-  const dateFieldId = validateId(view.dateFieldId, 'calendar date field ID');
-  const dateField = fieldFor(table.fields, dateFieldId);
-  assert(dateField?.type === 'date', 'INVALID_VIEW', 'Calendar must use a date field');
-  const endFieldId = view.endFieldId === undefined ? null : validateId(view.endFieldId, 'calendar end field ID');
-  const endField = endFieldId === null ? null : fieldFor(table.fields, endFieldId);
-  assert(endFieldId === null || (endFieldId !== dateFieldId && endField?.type === 'date'),
-    'INVALID_VIEW', 'A calendar end must use a different date field');
+  const dates = readDateFields(table, view, 'calendar');
   const month = validateMonth(view.month);
   const [year, monthNumber] = month.split('-').map(Number);
   const lastDay = new Date(0);
@@ -127,26 +144,41 @@ export function projectCalendar({ table, records, view, ordered = false }) {
     const day = index + 1;
     return { date: `${month}-${String(day).padStart(2, '0')}`, day, records: [] };
   });
-  const unscheduled = [];
-  const invalid = [];
   const outsideMonth = [];
-  for (const record of arrange(records, ordered)) {
-    const value = record.values[dateFieldId];
-    const end = (endFieldId === null ? null : record.values[endFieldId]) || value;
-    if (value === null || value === undefined || value === '') {
-      unscheduled.push(publicRecord(record));
-    } else if (!validDateOnly(value)) {
-      invalid.push({ ...publicRecord(record), value });
-    } else if (!validDateOnly(end) || end < value) {
-      invalid.push({ ...publicRecord(record), value: end });
-    } else if (end < days[0].date || value > days[dayCount - 1].date) {
-      outsideMonth.push(publicRecord(record));
-    } else {
-      for (const day of days) if (day.date >= value && day.date <= end) day.records.push(publicRecord(record));
-    }
-  }
-  return { kind: 'calendar', tableId: table.id, dateField, ...(endField ? { endField } : {}), month, days,
+  const { unscheduled, invalid } = readSpans(arrange(records, ordered), dates, (record, start, end) => {
+    if (end < days[0].date || start > days[dayCount - 1].date) outsideMonth.push(publicRecord(record));
+    else for (const day of days) if (day.date >= start && day.date <= end) day.records.push(publicRecord(record));
+  });
+  return { kind: 'calendar', tableId: table.id, dateField: dates.dateField, ...(dates.endField ? { endField: dates.endField } : {}), month, days,
     unscheduled, invalid, outsideMonth };
+}
+
+/** Records as spans between two dates, in lanes when a field groups them. A lane keeps the query's order. */
+export function projectTimeline({ table, records, view, ordered = false }) {
+  plainObject(view, 'view');
+  assert(view.kind === 'timeline', 'INVALID_VIEW', 'Expected a timeline view');
+  const dates = readDateFields(table, view, 'timeline'), { from, to } = view;
+  assert(validDateOnly(from) && validDateOnly(to) && from <= to, 'INVALID_VIEW', 'A timeline needs from and to dates in YYYY-MM-DD, in order');
+  const groupField = view.groupFieldId === undefined ? null : fieldFor(table.fields, validateId(view.groupFieldId, 'timeline group field ID'));
+  assert(groupField !== undefined, 'INVALID_VIEW', 'Timeline grouping must reference a table field');
+  const lanes = new Map(), outsideRange = [];
+  const laneFor = value => {
+    const key = stableValueKey(value);
+    if (!lanes.has(key)) lanes.set(key, { key, value, items: [] });
+    return lanes.get(key);
+  };
+  for (const option of groupField?.options ?? []) laneFor(option);
+  const { unscheduled, invalid } = readSpans(arrange(records, ordered), dates, (record, start, end) => {
+    if (end < from || start > to) { outsideRange.push({ ...publicRecord(record), start, end }); return; }
+    laneFor(groupField ? record.values[groupField.id] ?? null : null)
+      .items.push({ ...publicRecord(record), start, end, startsBefore: start < from, endsAfter: end > to });
+  });
+  // Options keep their own order. Other values follow by value, and blanks come last.
+  const options = groupField?.options ?? [], rank = value => options.includes(value) ? options.indexOf(value) : options.length;
+  return { kind: 'timeline', tableId: table.id, dateField: dates.dateField, ...(dates.endField ? { endField: dates.endField } : {}),
+    ...(groupField ? { groupField } : {}), from, to,
+    lanes: [...lanes.values()].sort((left, right) => rank(left.value) - rank(right.value) || compareValues(left.value, right.value)),
+    unscheduled, invalid, outsideRange };
 }
 
 export function projectView({ table, records, view, ordered, matched }) {
@@ -155,6 +187,7 @@ export function projectView({ table, records, view, ordered, matched }) {
     case 'matrix': return projectMatrix({ table, records, view });
     case 'kanban': return projectKanban({ table, records, view, ordered, matched });
     case 'calendar': return projectCalendar({ table, records, view, ordered });
+    case 'timeline': return projectTimeline({ table, records, view, ordered });
     default: assert(false, 'INVALID_VIEW', `Unsupported view kind: ${String(view?.kind)}`);
   }
 }

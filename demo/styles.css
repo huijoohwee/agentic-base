@@ -1,3 +1,5 @@
+/* Shared card and toolbar classes set display, which would otherwise show hidden sections. */
+[hidden] { display: none !important; }
 :root {
   color: var(--agentic-base-text-primary);
   background: Canvas;
@@ -29,7 +31,6 @@ p { line-height: var(--agentic-line-height-body); }
 .muted { margin-block: var(--agentic-control-padding-block) 0; color: var(--agentic-base-text-secondary); }
 .task-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--agentic-menu-min-width)), 1fr)); gap: var(--agentic-dashboard-card-gap); margin-block-start: var(--agentic-dashboard-card-gap); }
 .task-form label, .month-picker, .view-picker { display: grid; gap: var(--agentic-control-padding-block); color: var(--agentic-base-text-secondary); font-weight: 650; }
-.month-picker[hidden] { display: none; }
 .task-form input, .month-picker input { width: 100%; }
 .submit { align-self: end; }
 .table-host { width: 100%; height: min(65dvh, 48rem); min-height: min(16rem, 40dvh); overflow: hidden; border: 1px solid var(--agentic-base-border); border-radius: var(--agentic-control-radius); background: var(--agentic-base-dashboard-panel-bg, Canvas); }

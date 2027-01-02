@@ -1,13 +1,13 @@
 import React from 'react'
 import {
-  ArrowDownUp, BookmarkMinus, BookmarkPlus, Bookmark, CalendarDays, ChevronLeft, ChevronRight, Columns3, Download,
+  ArrowDownUp, BookmarkMinus, BookmarkPlus, Bookmark, CalendarDays, ChartGantt, ChevronLeft, ChevronRight, Columns3, Download,
   Filter, Layers, LayoutGrid, Redo2, Search, Table2, Undo2,
 } from 'lucide-react'
 import { TableToolbar } from 'agentic-design-system/react/viewer'
 import { mountBrowserView } from './mountBrowserView'
 
-const layouts = { table: ['Table', Table2], multiDimensional: ['Multi-dimensional table', Layers], kanban: ['Kanban', Columns3], calendar: ['Calendar', CalendarDays] } as const
-// A calendar needs date columns, so a host offers it only when its records have some.
+const layouts = { table: ['Table', Table2], multiDimensional: ['Multi-dimensional table', Layers], kanban: ['Kanban', Columns3], calendar: ['Calendar', CalendarDays], timeline: ['Timeline', ChartGantt] } as const
+// A calendar and a timeline need date columns, so a host offers them only when its records have some.
 const standardLayouts = ['table', 'multiDimensional', 'kanban'] as const
 const actions = { search: Search, filter: Filter, sort: ArrowDownUp, undo: Undo2, redo: Redo2, saveView: BookmarkPlus, deleteView: BookmarkMinus, previous: ChevronLeft, next: ChevronRight }
 type ExportAction = { id: string; label: string; invoke: () => void }

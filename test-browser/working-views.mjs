@@ -47,18 +47,18 @@ try {
 
   await step('table cells are edited from the keyboard with one editor', async () => {
     await cell('Plan the first', 0).focus();
-    for (let index = 0; index < 3; index += 1) await page.keyboard.press('ArrowRight');
+    for (let index = 0; index < 4; index += 1) await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
     assert.equal(await page.locator('#table-host input[aria-label="Edit Points"]').count(), 1);
     assert.equal(await page.getByRole('dialog').count(), 0);
-    await page.keyboard.press('Control+A');
+    await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('8');
     await page.keyboard.press('Enter');
     await page.locator('#table-host td[tabindex]', { hasText: /^8$/ }).waitFor();
     assert.equal(await page.evaluate(() => document.activeElement?.textContent), '8');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Escape');
-    assert.equal(await cell('Plan the first', 3).textContent(), '8');
+    assert.equal(await cell('Plan the first', 4).textContent(), '8');
   });
 
   await step('a status is chosen from the keyboard', async () => {
@@ -105,12 +105,42 @@ try {
     await onDay(day(8), 'Plan the first').press('Alt+ArrowDown');
     await onDay(day(15), 'Plan the first').waitFor();
     await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Open record: Plan the first integration');
-    await onDay(day(15), 'Plan the first').dragTo(page.locator('td.base-calendar-day').filter({ has: page.locator(`[data-calendar-date="${day(10)}"]`) }));
+    await dragWhileScrolling(onDay(day(15), 'Plan the first'), page.locator('td.base-calendar-day').filter({ has: page.locator(`[data-calendar-date="${day(10)}"]`) }));
     await onDay(day(10), 'Plan the first').waitFor();
     await page.getByText('Unscheduled (1)').click();
     const waiting = page.getByRole('list', { name: 'Records for Unscheduled' }).getByRole('button');
     await dragWhileScrolling(waiting, page.locator('td.base-calendar-day').filter({ has: page.locator(`[data-calendar-date="${day(3)}"]`) }));
     await onDay(day(3), 'Review the shared').waitFor();
+  });
+
+  await step('a timeline bar moves and resizes by pointer and keyboard, and undo puts it back', async () => {
+    await layout('timeline');
+    const bar = page.locator('[data-timeline-record="demo_record_two"]');
+    const dates = (start, end) => page.waitForFunction(([from, to]) => {
+      const label = document.querySelector('[data-timeline-record="demo_record_two"]')?.getAttribute('aria-label') ?? '';
+      const long = value => new Intl.DateTimeFormat(undefined, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`));
+      return label.endsWith(`${long(from)} to ${long(to)}`);
+    }, [start, end]);
+    await dates(day(9), day(16));
+    const track = await bar.locator('..').boundingBox(), step = track.width / 42;
+    async function drag(grip, days) {
+      const box = await bar.boundingBox(), x = grip === 'end' ? box.x + box.width - 3 : box.x + box.width / 3, y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + days * step, y, { steps: 4 });
+      await page.mouse.up();
+    }
+    await drag('move', 2);
+    await dates(day(11), day(18));
+    await drag('end', 3);
+    await dates(day(11), day(21));
+    assert.equal(await page.locator('#linked-workspace').isHidden(), true);
+    await bar.press('Alt+ArrowLeft');
+    await dates(day(10), day(20));
+    await page.waitForFunction(() => document.activeElement?.dataset.timelineRecord === 'demo_record_two');
+    for (let turn = 0; turn < 3; turn += 1) { await action('Undo').click(); await page.waitForTimeout(100); }
+    await dates(day(9), day(16));
+    await layout('calendar');
   });
 
   await step('a new record starts on the chosen day', async () => {
@@ -144,8 +174,8 @@ try {
     await cell('Review the shared', 0).waitFor();
     const seen = [await read()];
     for (const points of ['11', '12', '13']) {
-      await cell('Plan the first', 3).click();
-      await page.keyboard.press('Control+A');
+      await cell('Plan the first', 4).click();
+      await page.keyboard.press('ControlOrMeta+A');
       await page.keyboard.type(points);
       await page.keyboard.press('Enter');
       await page.locator('#table-host td[tabindex]', { hasText: new RegExp(`^${points}$`, 'u') }).waitFor();
@@ -163,8 +193,8 @@ try {
     await other.locator('#task-form [name="title"]').fill('Added elsewhere');
     await other.getByRole('button', { name: 'Save task' }).click();
     await other.locator('#table-host', { hasText: 'Added elsewhere' }).waitFor();
-    await cell('Plan the first', 3).click();
-    await page.keyboard.press('Control+A');
+    await cell('Plan the first', 4).click();
+    await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('99');
     await page.keyboard.press('Enter');
     await page.locator('#message.error', { hasText: 'CONFLICT' }).waitFor();
@@ -175,7 +205,7 @@ try {
 
   await step('the board menu works inside a shadow root', async () => {
     await page.evaluate(async () => {
-      const { mountDataView } = await import('/demo/browser-data-view.js?v=35');
+      const { mountDataView } = await import('/demo/browser-data-view.js?v=36');
       const host = document.createElement('div');
       host.id = 'shadow-board';
       document.body.prepend(host);

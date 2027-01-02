@@ -43,7 +43,7 @@ export function calendarDateLabel(date: string, options: Intl.DateTimeFormatOpti
  * The date cells that move a record from one day to another. A span keeps its length, and `from: null` schedules a
  * record that has no start. Timestamps return null: a day alone cannot say which time they should move to.
  */
-export function moveCalendarRecord(view: ViewModel, config: CalendarConfig, row: ViewRow, from: string | null, to: string): Record<string, string> | null {
+export function moveCalendarRecord(view: ViewModel, config: Pick<CalendarConfig, 'startColumnId' | 'endColumnId'>, row: ViewRow, from: string | null, to: string): Record<string, string> | null {
   const read = (id: string | null) => String(row.cells[view.columns.findIndex(column => column.id === id)] ?? '').trim()
   const startRaw = read(config.startColumnId), endRaw = config.endColumnId ? read(config.endColumnId) : ''
   if (!config.startColumnId || !parseCalendarDate(to) || from === to) return null
@@ -56,6 +56,24 @@ export function moveCalendarRecord(view: ViewModel, config: CalendarConfig, row:
   return Object.values(next).every(value => parseCalendarDate(value)) ? next : null
 }
 
+export type RecordSpan = { firstDay: string; lastDay: string }
+type SpanReading = { span: RecordSpan } | { unscheduled: true } | { reason: string }
+
+/** Read one record's dates as whole days. The calendar and the timeline place records by this one rule. */
+export function readRecordSpan(row: ViewRow, startIndex: number, endIndex: number, timeZone: string): SpanReading {
+  const startRaw = String(row.cells[startIndex] ?? '').trim()
+  const endRaw = endIndex < 0 ? '' : String(row.cells[endIndex] ?? '').trim()
+  if (!startRaw) return { unscheduled: true }
+  const start = parseCalendarDate(startRaw)
+  const end = endRaw ? parseCalendarDate(endRaw) : null
+  if (!start || (endRaw && !end)) return { reason: 'Use YYYY-MM-DD or an RFC3339 timestamp with offset.' }
+  if (end && (end.kind !== start.kind || end.value < start.value)) return { reason: 'End must use the same date format and be on or after start.' }
+  const firstDay = start.kind === 'civil' ? start.day : dayInCalendarTimeZone(start.value, timeZone)
+  const lastDay = !end ? firstDay : end.kind === 'civil' ? end.day
+    : dayInCalendarTimeZone(end.value > start.value ? end.value - 1 : end.value, timeZone)
+  return { span: { firstDay, lastDay } }
+}
+
 export function projectCalendarView(view: ViewModel, config: CalendarConfig): CalendarProjection {
   const result: CalendarProjection = { days: [], unscheduled: [], invalid: [], error: null }
   if (!parseCalendarDate(`${config.month}-01`) || !isValidCalendarTimeZone(config.timeZone)) {
@@ -66,23 +84,10 @@ export function projectCalendarView(view: ViewModel, config: CalendarConfig): Ca
   const endIndex = view.columns.findIndex(column => column.id === config.endColumnId)
   if (startIndex < 0) return result
   for (const row of view.rows) {
-    const startRaw = String(row.cells[startIndex] ?? '').trim()
-    const endRaw = endIndex < 0 ? '' : String(row.cells[endIndex] ?? '').trim()
-    if (!startRaw) { result.unscheduled.push(row); continue }
-    const start = parseCalendarDate(startRaw)
-    const end = endRaw ? parseCalendarDate(endRaw) : null
-    if (!start || (endRaw && !end)) {
-      result.invalid.push({ row, reason: 'Use YYYY-MM-DD or an RFC3339 timestamp with offset.' })
-      continue
-    }
-    if (end && (end.kind !== start.kind || end.value < start.value)) {
-      result.invalid.push({ row, reason: 'End must use the same date format and be on or after start.' })
-      continue
-    }
-    const firstDay = start.kind === 'civil' ? start.day : dayInCalendarTimeZone(start.value, config.timeZone)
-    const lastDay = !end ? firstDay : end.kind === 'civil' ? end.day
-      : dayInCalendarTimeZone(end.value > start.value ? end.value - 1 : end.value, config.timeZone)
-    for (const day of result.days) if (day.date >= firstDay && day.date <= lastDay) day.rows.push(row)
+    const reading = readRecordSpan(row, startIndex, endIndex, config.timeZone)
+    if ('unscheduled' in reading) result.unscheduled.push(row)
+    else if ('reason' in reading) result.invalid.push({ row, reason: reading.reason })
+    else for (const day of result.days) if (day.date >= reading.span.firstDay && day.date <= reading.span.lastDay) day.rows.push(row)
   }
   return result
 }

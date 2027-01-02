@@ -34,6 +34,12 @@ function nextBase(snapshot, now, recordCount = snapshot.base.recordCount, serial
   return { ...snapshot.base, revision: snapshot.base.revision + 1, updatedAt: now, recordCount, serializedBytes };
 }
 
+/** Stored data is never dropped by surprise: the caller must ask for it by name. */
+function discardAllowed(value, name, count, reason) {
+  assert(value === undefined || typeof value === 'boolean', 'INVALID_REQUEST', `${name} must be boolean`);
+  assert(value === true || count === 0, 'CONFLICT', `${reason}. Set ${name} to remove them`, { count });
+}
+
 function tableFor(snapshot, tableId) {
   const table = snapshot.tables.find(item => item.id === tableId);
   assert(table, 'NOT_FOUND', 'The table does not exist');
@@ -196,6 +202,52 @@ export function createBaseEngine({ adapter, authorize, idFactory = defaultIdFact
       const changes = EMPTY_CHANGES();
       changes.putTables.push(table);
       return write(snapshot.base.id, payload.expectedRevision, { ...snapshot, base: nextBase(snapshot, timestamp), tables }, changes, { table });
+    }
+
+    if (operation === 'field.delete') {
+      allowedKeys(payload, ['baseId', 'tableId', 'expectedRevision', 'fieldId', 'discardValues'], ['baseId', 'tableId', 'expectedRevision', 'fieldId']);
+      const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId);
+      baseRevision(snapshot, payload.expectedRevision);
+      const prior = tableFor(snapshot, payload.tableId), fieldId = validateId(payload.fieldId, 'field ID');
+      assert(prior.fields.some(item => item.id === fieldId), 'NOT_FOUND', 'The field does not exist');
+      const timestamp = now();
+      const table = { ...prior, fields: validateFields(prior.fields.filter(item => item.id !== fieldId), bounded),
+        revision: prior.revision + 1, updatedAt: timestamp };
+      const tables = snapshot.tables.map(item => item.id === table.id ? table : item);
+      const reader = snapshot.tables.find(item => item.fields.some(({ link }) => link?.targetTableId === table.id
+        && [link.displayFieldId, ...link.supportingFieldIds].includes(fieldId)));
+      assert(!reader, 'CONFLICT', `Links in the table "${reader?.name}" show this field. Change them first`);
+      assertSavedViews(table, bounded);
+      const changes = EMPTY_CHANGES();
+      changes.putTables.push(table);
+      const records = snapshot.records.map(record => {
+        if (record.tableId !== table.id || !Object.hasOwn(record.values, fieldId)) return record;
+        const { [fieldId]: dropped, ...values } = record.values;
+        const next = { ...record, values, revision: record.revision + 1, updatedAt: timestamp };
+        changes.putRecords.push(next);
+        return next;
+      });
+      const clearedRecords = changes.putRecords.length;
+      discardAllowed(payload.discardValues, 'discardValues', clearedRecords, `${clearedRecords} record(s) hold a value in this field`);
+      return write(snapshot.base.id, payload.expectedRevision,
+        { ...snapshot, base: nextBase(snapshot, timestamp, records.length, jsonBytes(records)), tables, records }, changes, { table, clearedRecords });
+    }
+
+    if (operation === 'table.delete') {
+      allowedKeys(payload, ['baseId', 'tableId', 'expectedRevision', 'discardRecords'], ['baseId', 'tableId', 'expectedRevision']);
+      const snapshot = await loadOwned(request, operation, payload.baseId, payload.tableId);
+      baseRevision(snapshot, payload.expectedRevision);
+      const { id } = tableFor(snapshot, payload.tableId);
+      const reader = snapshot.tables.find(item => item.id !== id && item.fields.some(({ link }) => link?.targetTableId === id));
+      assert(!reader, 'CONFLICT', `The table "${reader?.name}" links to this one. Remove that link field first`);
+      const changes = EMPTY_CHANGES();
+      changes.deleteTableIds.push(id);
+      changes.deleteRecordIds.push(...snapshot.records.filter(record => record.tableId === id).map(record => record.id));
+      const deletedRecords = changes.deleteRecordIds.length;
+      discardAllowed(payload.discardRecords, 'discardRecords', deletedRecords, `This table holds ${deletedRecords} record(s)`);
+      const records = snapshot.records.filter(record => record.tableId !== id);
+      return write(snapshot.base.id, payload.expectedRevision, { ...snapshot, base: nextBase(snapshot, now(), records.length, jsonBytes(records)),
+        tables: snapshot.tables.filter(item => item.id !== id), records }, changes, { deletedTableId: id, deletedRecords });
     }
 
     if (operation === 'table.rename') {

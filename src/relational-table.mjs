@@ -1,10 +1,12 @@
 import { assert, fail } from './errors.mjs';
 import { createRecordRelation } from './record-links.mjs';
 import { plainObject, validDateOnly } from './schema.mjs';
+import { cellList, compareValues, FILTER_OPERATORS, isCellEmpty, matchesValue } from './value-rules.mjs';
+
+export { FILTER_OPERATORS };
 
 export const RELATIONAL_TABLE_LIMITS = Object.freeze({ maxColumns: 64, maxRows: 2_000, maxPatternLength: 256, maxPatternInputLength: 4_096 });
 export const RELATIONAL_COLUMN_KINDS = Object.freeze(['text', 'number', 'currency', 'percent', 'boolean', 'date', 'select', 'multiSelect', 'relation', 'lookup', 'rollup', 'formula']);
-export const FILTER_OPERATORS = Object.freeze(['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'notContains', 'in', 'isEmpty', 'notEmpty']);
 export const CONDITIONAL_TONES = Object.freeze(['positive', 'warning', 'critical', 'accent', 'muted']);
 export const ROLLUP_AGGREGATIONS = Object.freeze(['count', 'sum', 'avg', 'min', 'max']);
 
@@ -13,9 +15,7 @@ const TONE_SET = new Set(CONDITIONAL_TONES), ROLLUP_SET = new Set(ROLLUP_AGGREGA
 const OK_RESULT = Object.freeze({ ok: true, code: 'OK', message: '' }), hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 const isFiniteNum = v => typeof v === 'number' && Number.isFinite(v);
 const isRelationRef = v => v !== null && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.targetIds);
-const cellList = v => Array.isArray(v) ? v : isRelationRef(v) ? v.targetIds : null;
 const invalidResult = (code, message) => Object.freeze({ ok: false, code, message });
-const isCellEmpty = v => v === null || v === undefined || v === '' || (Array.isArray(v) ? v.length === 0 : isRelationRef(v) ? v.targetIds.length === 0 : false);
 
 function requireText(value, label, code = 'INVALID_SCHEMA') {
   assert(typeof value === 'string' && value.trim().length > 0 && !/[\uD800-\uDFFF]/u.test(value), code, `${label} must be a non-empty string`);
@@ -148,48 +148,12 @@ function matchesPredicate(row, predicate, columnMap, primaryKey) {
   plainObject(predicate, 'filter predicate');
   const columnId = requireText(predicate.columnId ?? predicate.fieldId, 'filter columnId', 'INVALID_QUERY');
   assert(columnMap.has(columnId) || columnId === primaryKey, 'INVALID_QUERY', `Unknown filter column "${columnId}"`);
-  const op = predicate.operator ?? predicate.op;
+  const given = predicate.operator ?? predicate.op, op = given === 'ne' ? 'neq' : given;
   assert(FILTER_OPERATOR_SET.has(op), 'INVALID_QUERY', `Unsupported filter operator "${String(op)}"`);
-  const actual = row[columnId], expected = predicate.value;
-  if (op === 'isEmpty') return isCellEmpty(actual);
-  if (op === 'notEmpty') return !isCellEmpty(actual);
-  if (op === 'eq' || op === 'neq') {
-    const eq = Array.isArray(actual) && Array.isArray(expected) ? actual.length === expected.length && actual.every((v, i) => v === expected[i]) : actual === expected;
-    return op === 'eq' ? eq : !eq;
-  }
-  if (op === 'gt' || op === 'gte' || op === 'lt' || op === 'lte') {
-    if (isCellEmpty(actual) || expected === null || expected === undefined || expected === '') return false;
-    const num = typeof actual === 'number' && typeof expected === 'number';
-    if (num && (!Number.isFinite(actual) || !Number.isFinite(expected))) return false;
-    const l = num ? actual : String(actual), r = num ? expected : String(expected);
-    return op === 'gt' ? l > r : op === 'gte' ? l >= r : op === 'lt' ? l < r : l <= r;
-  }
-  if (op === 'contains' || op === 'notContains') {
-    const needle = String(expected ?? ''), lower = needle.toLowerCase(), list = cellList(actual);
-    const found = list
-      ? list.some(v => v === expected || (predicate.matchCase ? String(v) === needle : String(v).toLowerCase() === lower))
-      : (!isCellEmpty(actual) && (predicate.matchCase ? String(actual).includes(needle) : String(actual).toLowerCase().includes(lower)));
-    return op === 'contains' ? found : !found;
-  }
-  assert(Array.isArray(expected), 'INVALID_QUERY', 'Filter operator "in" requires an array value');
-  if (isCellEmpty(actual)) return expected.includes(null);
-  const list = cellList(actual);
-  return list ? list.some(v => expected.includes(v)) : expected.includes(actual);
+  assert(op !== 'in' || Array.isArray(predicate.value), 'INVALID_QUERY', 'Filter operator "in" requires an array value');
+  return matchesValue(row[columnId], op, predicate.value, predicate.matchCase === true);
 }
 
-function compareTypedValues(left, right, kind, direction) {
-  const lNull = left === null || left === undefined || Number.isNaN(left), rNull = right === null || right === undefined || Number.isNaN(right);
-  if (lNull || rNull) return lNull && rNull ? 0 : lNull ? 1 : -1;
-  let cmp = 0;
-  if (NUMERIC_KINDS.has(kind) || (typeof left === 'number' && typeof right === 'number')) {
-    const a = Number(left), b = Number(right); cmp = a < b ? -1 : a > b ? 1 : 0;
-  } else if (kind === 'boolean' || (typeof left === 'boolean' && typeof right === 'boolean')) cmp = Number(Boolean(left)) - Number(Boolean(right));
-  else {
-    const a = cellList(left)?.join('\0') ?? String(left), b = cellList(right)?.join('\0') ?? String(right);
-    cmp = a < b ? -1 : a > b ? 1 : 0;
-  }
-  return direction === 'desc' ? -cmp : cmp;
-}
 function computeGroupAggregates(groupRows, columns) {
   const aggregates = {};
   for (const col of columns) {
@@ -251,7 +215,7 @@ export function queryRelationalTable(table, { filters = [], sorts = [], groupBy 
   if (normalizedSorts.length) {
     indexed.sort((a, b) => {
       for (const s of normalizedSorts) {
-        const cmp = compareTypedValues(a.row[s.columnId], b.row[s.columnId], s.kind, s.direction);
+        const cmp = compareValues(a.row[s.columnId], b.row[s.columnId], s.direction, NUMERIC_KINDS.has(s.kind));
         if (cmp !== 0) return cmp;
       }
       return a.idx - b.idx;

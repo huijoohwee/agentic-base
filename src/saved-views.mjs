@@ -7,11 +7,14 @@ const VIEW_SETTINGS = {
   matrix: ['rowFieldId', 'columnFieldId'],
   kanban: ['groupFieldId', 'lanes'],
   calendar: ['dateFieldId', 'endFieldId'],
+  timeline: ['dateFieldId', 'endFieldId', 'groupFieldId'],
 };
+/** What the reader supplies instead of the saved view, with a sample that lets the settings be checked. */
+const READER_SETTINGS = { calendar: { month: '2000-01' }, timeline: { from: '2000-01-01', to: '2000-01-01' } };
 
 /** The projectors own the view rules. Projecting no records checks the settings without a second copy of those rules. */
 function assertProjects(table, view) {
-  projectView({ table, records: [], view: view.kind === 'calendar' ? { ...view, month: '2000-01' } : view });
+  projectView({ table, records: [], view: { ...view, ...READER_SETTINGS[view.kind] } });
 }
 
 export function validateSavedView(input, table, limits, createId) {
@@ -45,14 +48,15 @@ export function assertSavedViews(table, limits) {
   }
 }
 
-/** Resolve a request to one view and query. A saved view is read as stored; only its page and calendar month may vary. */
+/** Resolve a request to one view and query. A saved view is read as stored; only its page and the dates shown may vary. */
 export function resolveView(table, { viewId, view, query = {} }) {
   plainObject(query, 'query');
   if (viewId === undefined) return { view, query };
   const saved = table.views?.find(item => item.id === validateId(viewId, 'view ID'));
   assert(saved, 'NOT_FOUND', 'The saved view does not exist');
-  assert(view === undefined || (saved.view.kind === 'calendar' && Object.keys(plainObject(view, 'view')).every(key => key === 'month')),
-    'INVALID_VIEW', 'Only a calendar month can vary when reading a saved view');
+  const readable = Object.keys(READER_SETTINGS[saved.view.kind] ?? {});
+  assert(view === undefined || (readable.length > 0 && Object.keys(plainObject(view, 'view')).every(key => readable.includes(key))),
+    'INVALID_VIEW', 'Only the dates shown can vary when reading a saved view');
   assert(Object.keys(query).every(key => key === 'limit' || key === 'offset'),
     'INVALID_QUERY', 'Only the page can vary when reading a saved view');
   return { view: { ...saved.view, ...view }, query: { ...saved.query, ...query } };
