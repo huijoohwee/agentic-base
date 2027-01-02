@@ -5,7 +5,7 @@
 .base-calendar-month-title { cursor: pointer; font-size: 1rem; font-weight: 600; padding: .5rem; min-height: 2.75rem; }
 .base-calendar-date-picker { position: absolute; z-index: 20; inset-inline-start: 0; inset-block-start: 100%; width: min(21rem, 86vw); padding: .75rem; border: 1px solid var(--agentic-base-border); border-radius: .75rem; background: var(--agentic-base-surface); box-shadow: var(--agentic-base-shadow-overlay); }
 .base-calendar-date-picker table { width: 100%; table-layout: fixed; margin-block: .75rem; }
-.base-calendar-date-picker th { font-size: .7rem; font-weight: 400; color: var(--agentic-base-text-secondary); }
+.base-calendar-date-picker th { font-size: .75rem; font-weight: 400; color: var(--agentic-base-text-secondary); }
 .base-data-calendar abbr { text-decoration: none; }
 .base-calendar-date-picker button[data-calendar-date] { width: 100%; min-height: 2.75rem; border-radius: .4rem; font-size: .75rem; }
 .base-data-calendar button[data-outside="true"] { color: var(--agentic-base-text-secondary); opacity: .6; }

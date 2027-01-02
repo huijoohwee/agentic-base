@@ -98,10 +98,13 @@ test('the embedded public API returns accepted formula occurrences and canonical
 
 test('the preview server answers every file the Sheets offline worker installs', async t => {
   const { spawn } = await import('node:child_process');
-  const server = spawn(process.execPath, ['scripts/dev-server.mjs', '--sheets'], { env: { ...process.env, PORT: '4179' } });
+  // Another app's preview may hold any fixed port, so ask the system for a free one.
+  const { createServer } = await import('node:net');
+  const port = await new Promise(resolve => { const probe = createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => resolve(port)); }); });
+  const server = spawn(process.execPath, ['scripts/dev-server.mjs', '--sheets'], { env: { ...process.env, PORT: String(port) } });
   t.after(() => server.kill());
   await new Promise((ready, failed) => { server.stdout.once('data', ready); server.once('exit', () => failed(Error('server stopped'))); });
-  const read = path => fetch('http://127.0.0.1:4179/agentic-sheets/' + path);
+  const read = path => fetch(`http://127.0.0.1:${port}/agentic-sheets/` + path);
   const worker = await (await read('sw.js')).text();
   const list = name => JSON.parse(new RegExp(`const ${name} = (.*);`).exec(worker)?.[1] ?? '{}');
   const packed = Object.keys({ ...list('PACKED'), ...list('ON_DEMAND') }).map(name => name + '.gz');
