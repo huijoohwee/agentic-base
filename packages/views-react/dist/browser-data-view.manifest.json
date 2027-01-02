@@ -28,13 +28,13 @@
     },
     {
       "path": "packages/views-react/src/browser/DataViewBrowserAdapter.tsx",
-      "bytes": 18084,
-      "sha256": "02a6b3150e572edea954216f577fbf9796a0f2937b60aed025fdd8a7276b8b61"
+      "bytes": 20201,
+      "sha256": "36cda7538f7a9698db29e2f522c6c2166192311f6e0c8910c4d0d6d16fd8ebc2"
     },
     {
       "path": "packages/views-react/src/browser/RecordViewToolbar.tsx",
-      "bytes": 7024,
-      "sha256": "d8c7df763e3629a771bdba6215cf61dfe14ef7dced37e0e37a80a58b4ddeb0fb"
+      "bytes": 7088,
+      "sha256": "83967532318b541de3bb9a45edaeb86a099affc7ed9409ec438a9814796f36db"
     },
     {
       "path": "packages/views-react/src/browser/base-profile.css",
@@ -82,19 +82,34 @@
       "sha256": "13a98dcb116374878be3e69703cb3f7e4019df77979bca4797faf2364c3800c3"
     },
     {
+      "path": "packages/views-react/src/calendar/TimelineView.tsx",
+      "bytes": 12339,
+      "sha256": "058ad0a135c9984956f3e28bb5fd7cb4ac822a3bcc7cee9c9b86f40365b6ca27"
+    },
+    {
       "path": "packages/views-react/src/calendar/calendar.css",
       "bytes": 4463,
       "sha256": "cf96ce8d70b7b24308c10cd199365d97f85c482b799de2c85263fea2a3f938f1"
     },
     {
       "path": "packages/views-react/src/calendar/calendarProjection.ts",
-      "bytes": 5110,
-      "sha256": "fa5b868de03d0ec6544c474e50480bfb3b000d4f55901b5d99230d04340dfece"
+      "bytes": 5682,
+      "sha256": "c2e65d76d1a4c7a12f0634de411c5e5b875ad64b11c81e2efc712100525c9387"
     },
     {
       "path": "packages/views-react/src/calendar/dates.ts",
       "bytes": 1767,
       "sha256": "6947168b8bb5fba53c55aaa8bdbbe295fe855860cd14c605f9ce6069ff064262"
+    },
+    {
+      "path": "packages/views-react/src/calendar/timeline.css",
+      "bytes": 3335,
+      "sha256": "fd65fda62901fb060d110f8d2a1a995fe53161f18b7a5f1d82241d58530798dd"
+    },
+    {
+      "path": "packages/views-react/src/calendar/timelineProjection.ts",
+      "bytes": 5918,
+      "sha256": "6d29c5ac07ecfe511a42696a4d3a3d3f5dcb59398e045a385b6de7c9d7054be3"
     },
     {
       "path": "packages/views-react/src/controls/icons.json",
@@ -263,20 +278,25 @@
     },
     {
       "path": "src/relational-table.mjs",
-      "bytes": 38816,
-      "sha256": "416933a3d0c304a5975ddb8111d34f33b5862f3f2782cfd9c57ddfac6964293f"
+      "bytes": 36333,
+      "sha256": "2960349920bf24bf51a9ad882b3406ecf1122459c3509b0f77dab4d8b6e81272"
     },
     {
       "path": "src/schema.mjs",
-      "bytes": 11110,
-      "sha256": "0911b18b8d67863f2d9330b60108d89f07d772951a825f4a1ec131cf901d13bb"
+      "bytes": 11916,
+      "sha256": "6c454d1b7d3dc3d2be9609912c6e6d732a966420def029d977c5e31f0d98bc2b"
+    },
+    {
+      "path": "src/value-rules.mjs",
+      "bytes": 3032,
+      "sha256": "68b5ed9de81c46f62e3614a309f45301abfbf261d19147a3cd930fde24096c9b"
     }
   ],
   "outputs": [
     {
       "path": "browser-data-view.js",
-      "bytes": 449953,
-      "sha256": "6c2a5adcbc809644dd121f636d451425cd43f2226359154203083fe1f61ec714"
+      "bytes": 461049,
+      "sha256": "1d08a0bf623670b1741b7d4be320c16140d2a7e4261dfed7725727baec923a22"
     },
     {
       "path": "dropdown-menus.js",
@@ -285,8 +305,8 @@
     },
     {
       "path": "browser-data-view.css",
-      "bytes": 88269,
-      "sha256": "fb3befb68b0f91ee4c6fc886fcb410bc173971ccc45e5ae87bd01024f2d699c7"
+      "bytes": 91123,
+      "sha256": "082dcacaf73f772721175a012e29c169b5c13698b13025351fa5d9ba05865e7a"
     }
   ]
 }

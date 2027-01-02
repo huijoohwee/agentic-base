@@ -1,5 +1,5 @@
 import { createBaseEngine, createRecordHistory, IndexedDBAdapter, loadRecordWorkspace } from '../src/index.mjs';
-import { mountDataView, mountRecordViewToolbar } from './browser-data-view.js?v=35';
+import { mountDataView, mountRecordViewToolbar } from './browser-data-view.js?v=36';
 import { enhanceSelects } from './dropdown-menus.js?v=31';
 for (const controls of document.querySelectorAll('#task-form, .projection-options, #linked-workspace')) {
   enhanceSelects(controls);
@@ -10,6 +10,7 @@ const ACTOR_ID = 'local_demo_operator';
 const FIELDS = [
   { id: 'title', name: 'Title', type: 'text', required: true },
   { id: 'status', name: 'Status', type: 'select', required: true, options: ['Todo', 'Doing', 'Done'] },
+  { id: 'start', name: 'Start date', type: 'date' },
   { id: 'due', name: 'Due date', type: 'date' },
   { id: 'points', name: 'Points', type: 'number' },
   { id: 'region', name: 'Region', type: 'text' },
@@ -24,16 +25,16 @@ const dom = Object.fromEntries(['setup', 'workspace', 'create-sample', 'reload',
   .map(id => [id, document.getElementById(id)]));
 const state = { tableId: 'demo_tasks_v1', baseRevision: null, view: 'table', layout: 'table', orientation: 'rows',
   total: 0, showing: 0, refreshTicket: 0, viewData: null, tableHandle: null, toolbarHandle: null, selectedRowIds: [],
-  records: new Map(), savedViews: [], savedViewId: null, sort: 'title', openOnly: false, month: '' };
+  records: new Map(), savedViews: [], savedViewId: null, sort: 'title', openOnly: false, month: '', timeline: null };
 const SORTS = { title: ['Title', 'asc'], due: ['Due date', 'asc'], points: ['Points', 'desc'] };
 const OPEN_TASKS = { fieldId: 'status', operator: 'ne', value: 'Done' };
-const LAYOUTS = ['table', 'multiDimensional', 'kanban', 'calendar'];
+const LAYOUTS = ['table', 'multiDimensional', 'kanban', 'calendar', 'timeline'];
 const history = createRecordHistory(async changes => {
   const saved = await execute('record.batch', { baseId: BASE_ID, tableId: state.tableId, expectedRevision: state.baseRevision, changes });
   state.baseRevision = saved.revision;
   return saved;
 });
-const projectionLabels = { table: 'Table', matrix: 'Grouped matrix', kanban: 'Kanban', calendar: 'Calendar' };
+const projectionLabels = { table: 'Table', matrix: 'Grouped matrix', kanban: 'Kanban', calendar: 'Calendar', timeline: 'Timeline' };
 
 function message(text, error = false) {
   dom.message.textContent = text;
@@ -124,8 +125,8 @@ async function createSample() {
     try { await execute('base.create', { id: BASE_ID, name: 'Local tasks' }); }
     catch (error) { if (!error.message.startsWith('CONFLICT:')) throw error; }
     await ensureSampleTable(state.tableId, 'Tasks', FIELDS, [
-      { id: 'demo_record_one', values: { title: 'Plan the first integration', status: 'Todo', due: dueDate(8), points: 2, region: 'APAC' } },
-      { id: 'demo_record_two', values: { title: 'Prove offline reload', status: 'Doing', due: dueDate(16), points: 3, region: 'APAC' } },
+      { id: 'demo_record_one', values: { title: 'Plan the first integration', status: 'Todo', start: dueDate(4), due: dueDate(8), points: 2, region: 'APAC' } },
+      { id: 'demo_record_two', values: { title: 'Prove offline reload', status: 'Doing', start: dueDate(9), due: dueDate(16), points: 3, region: 'APAC' } },
       { id: 'demo_record_three', values: { title: 'Review the shared contract', status: 'Done', due: null, points: 1, region: 'EMEA' } },
     ]);
     await ensureSampleTable('demo_projects_v1', 'Projects', [
@@ -267,7 +268,8 @@ const viewQuery = () => ({ filter: state.openOnly ? OPEN_TASKS : null, sort: [{ 
 
 function saveView() {
   const view = state.layout === 'kanban' ? { kind: 'kanban', groupFieldId: 'status' }
-    : state.layout === 'calendar' ? { kind: 'calendar', dateFieldId: 'due' } : { kind: 'table' };
+    : state.layout === 'calendar' ? { kind: 'calendar', dateFieldId: 'due' }
+      : state.layout === 'timeline' ? { kind: 'timeline', dateFieldId: 'start', endFieldId: 'due', groupFieldId: 'status' } : { kind: 'table' };
   const name = [state.layout === 'multiDimensional' ? 'Table' : projectionLabels[state.layout], state.openOnly ? 'open tasks' : 'all tasks',
     `by ${SORTS[state.sort][0].toLowerCase()}`].join(', ');
   commit(async () => {
@@ -299,7 +301,7 @@ function renderSharedTable() {
     orientation: state.layout === 'multiDimensional' ? state.orientation : 'rows',
     ariaLabel: `${projectionLabels[state.view]} projection in the shared table view`,
   };
-  if (state.layout === 'kanban' || state.layout === 'calendar') {
+  if (['kanban', 'calendar', 'timeline'].includes(state.layout)) {
     // Region headings describe table groups. Only their children represent tasks.
     if (state.view === 'table') {
       view.rows = view.rows.filter(row => row.depth === 2).map(({ id, cells }) => ({ id, cells }));
@@ -312,11 +314,15 @@ function renderSharedTable() {
     view.calendar = { startColumnId: 'due', month: state.month || currentMonth() };
     view.onCalendarChange = ({ month }) => { state.month = month; renderSharedTable(); };
   }
+  if (state.layout === 'timeline') {
+    view.timeline = { from: `${currentMonth()}-01`, scale: 'weeks', ...state.timeline, startColumnId: 'start', endColumnId: 'due', groupColumnId: 'status' };
+    view.onTimelineChange = ({ from, scale }) => { state.timeline = { from, scale }; renderSharedTable(); };
+  }
   if (state.view === 'table') {
     view.onEditField = id => openLinks(id);
     view.onEditCells = editCells;
     view.onCreateRow = createTask;
-    if (state.layout === 'kanban' || state.layout === 'calendar') {
+    if (['kanban', 'calendar', 'timeline'].includes(state.layout)) {
       view.onActivateRow = id => { location.hash = `#records?${new URLSearchParams({ table: state.tableId, row: id })}`; };
     }
   }
@@ -379,6 +385,11 @@ async function loadExisting() {
   try {
     const base = await execute('base.get', { baseId: BASE_ID });
     state.baseRevision = base.revision;
+    // A base saved by an earlier demo has no start dates yet.
+    const tasks = (await execute('table.list', { baseId: BASE_ID })).find(table => table.id === state.tableId);
+    if (tasks && !tasks.fields.some(field => field.id === 'start')) {
+      await execute('field.set', { baseId: BASE_ID, tableId: state.tableId, expectedRevision: base.revision, field: FIELDS.find(field => field.id === 'start') });
+    }
     dom.setup.hidden = true;
     dom.workspace.hidden = false;
     dom.workspace.dataset.selectionTarget = 'base-workspace';
@@ -402,7 +413,7 @@ dom.month.addEventListener('change', () => {
 });
 dom['view-kind'].addEventListener('change', () => {
   state.view = dom['view-kind'].value;
-  if (state.view !== 'table' && state.layout === 'calendar') state.layout = 'table';
+  if (state.view !== 'table' && ['calendar', 'timeline'].includes(state.layout)) state.layout = 'table';
   dom['month-picker'].hidden = state.view !== 'calendar';
   refresh().catch(error => message(error.message, true));
 });

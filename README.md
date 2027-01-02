@@ -1,6 +1,6 @@
 # agentic-base
 
-One portable, headless contract for explicitly base-owned records and deterministic Table, Multi-dimensional Table, Kanban, and Calendar projections. The first adapter stores data in the current browser origin with IndexedDB. The core has no runtime dependencies and makes no network requests.
+One portable, headless contract for explicitly base-owned records and deterministic Table, Multi-dimensional Table, Kanban, Calendar, and Timeline projections. The first adapter stores data in the current browser origin with IndexedDB. The core has no runtime dependencies and makes no network requests.
 
 agentic-base is the records part of **Agentic Office**, with [agentic-graph](https://github.com/huijoohwee/agentic-graph) for documents and slides and [agentic-sheets](https://github.com/huijoohwee/agentic-sheets) for workbooks. It also works on its own.
 
@@ -29,6 +29,14 @@ Use `createRecordFieldIndex(tables, records)` on an authorized snapshot for pick
 
 `queryRelationalTable` from `@agentic-base/views-react/relational-table` filters, sorts and groups a table, with count, sum, average, minimum and maximum for each numeric column. Set `groupBy` for the rows and `splitBy` for the columns of a cross-tab. Every group then has one `splits` entry per column value, in the same order, including the empty ones. The result carries `splits` and `totals` for the column and grand totals. The offline browser data-view bundle exports the same function.
 
+### Filters and order
+
+Stored records (`record.list`, `view.project`) and `queryRelationalTable` share one set of rules, so a filter gives the same answer in both. Operators are `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `contains`, `notContains`, `in`, `isEmpty` and `notEmpty`. Saved views store `neq` as `ne`, and both names are read. Text search ignores letter case unless `matchCase` is true. Empty values come last in either sort direction.
+
+### Delete a field or a table
+
+`field.delete` takes a `fieldId` and `table.delete` a `tableId`, both with the base's `expectedRevision`. A field that holds values is refused unless `discardValues` is true, and a table that holds records is refused unless `discardRecords` is true. The refusal says how many there are. A field or table that a link or a saved view still uses is refused by name. These deletions have no undo, so keep a copy first if the data matters. A host policy that lists allowed operations must add these names before anyone can use them.
+
 ## Save, change and undo
 
 `record.batch` saves up to 250 creates, updates and deletes for one table as one base revision. Either every change is saved or none is. Each change needs the same permission it would need on its own, and each update or delete names the record revision it read.
@@ -47,18 +55,19 @@ The result includes `undo`, the changes that put those records back. To step bac
 
 ### Saved views
 
-`view.set` stores a named view with its table: the kind, its fields, a filter and a sort order. `view.delete` removes it, and `table.list` returns each table's `views`. Read one with `view.project` and a `viewId`. The page can vary, and so can a calendar's `month`; anything else is read as stored. A field change that would break a saved view is refused with the view's name.
+`view.set` stores a named view with its table: the kind, its fields, a filter and a sort order. `view.delete` removes it, and `table.list` returns each table's `views`. Read one with `view.project` and a `viewId`. The page can vary, and so can a calendar's `month` or a timeline's `from` and `to`; anything else is read as stored. A field change that would break a saved view is refused with the view's name.
 
-All views follow the requested sort order. Kanban lanes include a `count` of every matching record, even when the cards are one page. A calendar view accepts an `endFieldId`, and a record then appears on each day it covers.
+All views follow the requested sort order. Kanban lanes include a `count` of every matching record, even when the cards are one page. A calendar view accepts an `endFieldId`, and a record then appears on each day it covers. A `timeline` view takes `dateFieldId` with an optional `endFieldId` and `groupFieldId`. It returns lanes of spans, and lists unscheduled, invalid and out-of-range records separately.
 
 ### Edit from any view
 
-`mountDataView` offers table, multi-dimensional, Kanban and calendar layouts, all read-only by default. Pass `onEditCells({ rowId, values })` to edit table cells, move cards between lanes and move records between days, and `onCreateRow(values)` to add records. The host checks and saves the values, then calls `update`. A pivoted table stays read-only, and so does any row with `readOnly: true`.
+`mountDataView` offers table, multi-dimensional, Kanban, calendar and timeline layouts, all read-only by default. Pass `onEditCells({ rowId, values })` to edit table cells, move cards between lanes, and move records between days or along the timeline, and `onCreateRow(values)` to add records. The host checks and saves the values, then calls `update`. A pivoted table stays read-only, and so does any row with `readOnly: true`.
 
 - **Calendar:** set `layout: 'calendar'`, `calendar: { startColumnId, endColumnId, month }` and `onCalendarChange`. Dates are `YYYY-MM-DD`. Timestamps are shown but cannot be moved.
+- **Timeline:** set `layout: 'timeline'`, `timeline: { startColumnId, endColumnId, groupColumnId, from, scale }` and `onTimelineChange`. `scale` is `weeks` (6 weeks), `months` (3 months) or `year`. Drag a bar to move it, or its right edge to change the end. It reads dates as the calendar does.
 - **Columns:** `kind` accepts `date`, `number` and `checkbox` as well as text and select kinds. `options` sets the choices and the lane order, including empty lanes.
-- **Keyboard:** arrow keys move between cells and Enter edits. Alt with an arrow key moves a card between lanes or a record between days. Touch users move a card from its menu.
-- **Toolbar:** `mountRecordViewToolbar` lists the calendar only when `layouts` includes it. `views` adds a saved-view picker, and `undo`, `redo`, `saveView` and `deleteView` are available actions.
+- **Keyboard:** arrow keys move between cells and Enter edits. Alt with an arrow key moves a card between lanes or a record between days. On a timeline, Alt with the left or right arrow moves a bar by a day, and adding Shift moves its end. Touch users move a card from its menu, and change a timeline record by opening it.
+- **Toolbar:** `mountRecordViewToolbar` lists the calendar and the timeline only when `layouts` includes them. `views` adds a saved-view picker, and `undo`, `redo`, `saveView` and `deleteView` are available actions.
 
 ## Local demo
 
@@ -68,7 +77,7 @@ Requires Node.js 22 or later for the development scripts. No package install is 
 npm run dev
 ```
 
-Open `http://127.0.0.1:4174/`. Choose **Create local sample** to create a base and sample records. Edit them in the table, board or calendar, save a view, and undo a change. Reload the page to read the same origin-local data. The service worker caches only the static demo and source modules; record data stays in IndexedDB.
+Open `http://127.0.0.1:4174/`. Choose **Create local sample** to create a base and sample records. Edit them in the table, board, calendar or timeline, save a view, and undo a change. Reload the page to read the same origin-local data. The service worker caches only the static demo and source modules; record data stays in IndexedDB.
 
 ## Contract use
 
